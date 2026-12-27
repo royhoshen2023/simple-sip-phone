@@ -3,7 +3,7 @@
 /**
  * Cron (every minute): remembers push tokens from current registrations of all extensions,
  * so a phone can still be woken after its registration has expired. Also makes sure extensions that
- * use the app run without qualify, so they stay online while the app sleeps.
+ * use the app run without qualify and accept a 7-day registration, so they stay online while the app sleeps.
  */
 
 use MikoPBX\Common\Models\Sip;
@@ -11,6 +11,7 @@ use MikoPBX\Core\System\Processes;
 use MikoPBX\Core\System\Util;
 use MikoPBX\Core\System\SystemMessages;
 use Modules\ModuleSipPhonePush\Lib\PushSender;
+use Modules\ModuleSipPhonePush\Lib\SipPhonePushConf;
 
 require_once 'Globals.php';
 
@@ -27,10 +28,11 @@ try {
         }
     }
 
-    // Extensions that use the iPhone app should run without qualify (see SipPhonePushConf), so they
-    // stay online while iOS suspends the app. Check what Asterisk is actually using and regenerate
-    // pjsip.conf if it doesn't match yet (first use of the app, or the module was just installed).
-    // At most once an hour, so a PBX that ignores the setting isn't reloaded every minute.
+    // Extensions that use the iPhone app should run without qualify and accept a 7-day registration
+    // (see SipPhonePushConf), so they stay online while iOS suspends the app. Check what Asterisk is
+    // actually using and regenerate pjsip.conf if it doesn't match yet (first use of the app, or the
+    // module was just installed or updated). At most once an hour, so a PBX that ignores the settings
+    // isn't reloaded every minute.
     if ((new PushSender())->isConfigured()
         && method_exists(\MikoPBX\Core\Asterisk\Configs\SIPConf::class, 'reload')) {
         $asterisk = Util::which('asterisk');
@@ -41,7 +43,11 @@ try {
             }
             $out = [];
             Processes::mwExec("{$asterisk} -rx 'pjsip show aor {$extension}'", $out);
-            if (preg_match('/qualify_frequency\s*:\s*(\d+)/', implode("\n", $out), $m) && (int)$m[1] !== 0) {
+            $aor = implode("\n", $out);
+            $qualifyOn = preg_match('/qualify_frequency\s*:\s*(\d+)/', $aor, $m) && (int)$m[1] !== 0;
+            $shortLimit = preg_match('/maximum_expiration\s*:\s*(\d+)/', $aor, $m)
+                && (int)$m[1] !== SipPhonePushConf::APP_MAX_EXPIRATION;
+            if ($qualifyOn || $shortLimit) {
                 $pending[] = $extension;
             }
         }
@@ -50,7 +56,8 @@ try {
         if ($pending !== [] && time() - $last > 3600) {
             file_put_contents($stamp, (string)time());
             SystemMessages::sysLogMsg(PushSender::LOG_TAG,
-                'Qualify still on for iPhone extensions ' . implode(', ', $pending) . ', reloading PJSIP', LOG_WARNING);
+                'Stay-online settings not applied yet for iPhone extensions ' . implode(', ', $pending)
+                . ', reloading PJSIP', LOG_WARNING);
             \MikoPBX\Core\Asterisk\Configs\SIPConf::reload();
         }
     }

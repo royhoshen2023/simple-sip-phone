@@ -25,12 +25,17 @@ time, and the app ignores pushes that don't decrypt. If you build the app yourse
 account, choose **This PBX, with my own Apple APNs key** instead, and the PBX sends straight to Apple
 as before. Modules upgraded from 1.4 that already have a key stored keep using it.
 
-**Staying online in the background (v1.3.0):** iOS suspends the app shortly after it leaves the
-screen, so it can't answer Asterisk's qualify OPTIONS, and MikoPBX would mark the extension offline
-and drop its contact. For extensions that registered from the app, the module turns qualify off
-(`qualify_frequency = 0`, `remove_unavailable = no`), so the extension stays online (BLF idle) until
-its registration expires, and calls still wake the phone with a push. The module checks every minute
-that Asterisk uses these settings and reloads PJSIP if not (at most once an hour).
+**Staying online in the background (v1.3.0, 7 days since v1.6.0):** iOS suspends the app shortly after
+it leaves the screen, so it can't answer Asterisk's qualify OPTIONS or renew its registration. MikoPBX
+would mark the extension offline and drop its contact, and the registration would run out after an hour
+or two (the app asked for an hour, and Asterisk allows at most 2 hours by default). For extensions that
+registered from the app, the module turns qualify off (`qualify_frequency = 0`,
+`remove_unavailable = no`) and accepts registrations of up to 7 days (`maximum_expiration = 604800`; SipPhone 0.0.5 and later
+ask for that). So the extension stays online (BLF idle) while the app sleeps, every incoming call and
+every app launch renews it, and calls still wake the phone with a push. If the iPhone is switched off
+or the app deleted, the extension shows online until the registration runs out, and calls to it end in
+no-answer handling instead of "unavailable". The module checks every minute that Asterisk uses these
+settings and reloads PJSIP if not (at most once an hour).
 
 Extensions without the app are not affected: no token, no push, no wait. Extensions already on a
 call or ringing are not pushed.

@@ -26,6 +26,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
 struct SipPhoneApp: App {
     @UIApplicationDelegateAdaptor(AppDelegate.self) var appDelegate
     @StateObject private var sip = SipManager.shared
+    @Environment(\.scenePhase) private var scenePhase
 
     var body: some Scene {
         WindowGroup {
@@ -36,6 +37,10 @@ struct SipPhoneApp: App {
                     _ = CallIntentHandler.dial(from: activity)
                 }
                 .task { CallIntentHandler.requestSiriAccessIfNeeded() }
+                // Opening the app renews the registration (and the PBX's 7 days online while asleep).
+                .onChange(of: scenePhase) { phase in
+                    if phase == .active { sip.appBecameActive() }
+                }
         }
     }
 }

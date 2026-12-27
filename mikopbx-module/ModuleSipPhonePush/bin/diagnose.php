@@ -31,7 +31,7 @@ function aorSettings(string $asterisk, string $ext): string
     Processes::mwExec("{$asterisk} -rx 'pjsip show aor {$ext}'", $out);
     $found = [];
     foreach ($out as $row) {
-        if (preg_match('/^\s*(qualify_frequency|remove_unavailable)\s*:\s*(\S+)/', $row, $m)) {
+        if (preg_match('/^\s*(qualify_frequency|remove_unavailable|maximum_expiration)\s*:\s*(\S+)/', $row, $m)) {
             $found[] = "{$m[1]}={$m[2]}";
         }
     }
@@ -64,9 +64,11 @@ if ($apps === []) {
 }
 $conf = new SipPhonePushConf();
 foreach ($apps as $ext) {
-    $override = $conf->overridePJSIPOptions($ext, ['type' => 'aor', 'qualify_frequency' => '60', 'remove_unavailable' => 'yes']);
+    $override = $conf->overridePJSIPOptions($ext, ['type' => 'aor', 'qualify_frequency' => '60',
+        'remove_unavailable' => 'yes', 'maximum_expiration' => '3600']);
     line($ext, 'Asterisk: ' . aorSettings($asterisk, $ext)
-        . ' | module wants: qualify_frequency=' . $override['qualify_frequency']);
+        . ' | module wants: qualify_frequency=' . $override['qualify_frequency']
+        . ', maximum_expiration=' . $override['maximum_expiration']);
     foreach (PushSender::storedTargets($ext) as $t) {
         line('  token', substr($t['token'], 0, 8) . "… {$t['provider']} {$t['topic']}");
     }

@@ -13,6 +13,9 @@ class SipPhonePushConf extends ConfigClass
 {
     public const CONTEXT = 'sipphone-push';
 
+    /** Longest registration accepted from the iPhone app: 7 days (SipPhone 0.0.5+ asks for it). */
+    public const APP_MAX_EXPIRATION = 604800;
+
     /** Extensions that use the iPhone app (have a push token), loaded once per config run. */
     private ?array $appExtensions = null;
 
@@ -20,10 +23,13 @@ class SipPhonePushConf extends ConfigClass
      * Keeps iPhone-app extensions "online" while the app sleeps in the background.
      *
      * iOS suspends the app soon after it leaves the screen, so it can't answer Asterisk's
-     * qualify OPTIONS. MikoPBX would then mark the contact unavailable and remove it
-     * (remove_unavailable), so the extension shows offline. For extensions that registered
-     * from the app, qualify is turned off: the contact stays until its registration expires,
-     * and an incoming call wakes the phone with a VoIP push first (see the AGI script).
+     * qualify OPTIONS or renew its registration. MikoPBX would then mark the contact unavailable
+     * and remove it (remove_unavailable), and the registration (an hour, as the app used to ask)
+     * would run out, so the extension shows offline. For extensions that registered
+     * from the app, qualify is turned off and the app may register for up to 7 days: the contact
+     * stays until then, every push wake or app launch renews it, and an incoming call wakes the
+     * phone with a VoIP push first (see the AGI script). The minimum isn't raised, so older app
+     * versions, which ask for an hour, keep working as before.
      */
     public function overridePJSIPOptions(string $extension, array $options): array
     {
@@ -32,6 +38,7 @@ class SipPhonePushConf extends ConfigClass
         }
         $options['qualify_frequency'] = '0';
         $options['remove_unavailable'] = 'no';
+        $options['maximum_expiration'] = (string)self::APP_MAX_EXPIRATION;
         return $options;
     }
 

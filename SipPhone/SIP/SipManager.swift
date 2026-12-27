@@ -145,8 +145,8 @@ final class SipManager: ObservableObject {
             // Pushes are handled by PushKitManager, not by linphone.
             params.pushNotificationAllowed = false
             params.remotePushNotificationAllowed = false
-            // RFC 8599 push parameters for the PBX push module (see mikopbx-module/).
-            params.contactUriParameters = pushContactParameters ?? ""
+            // RFC 8599 push parameters for the PBX push module (see mikopbx-module/), and how long to register.
+            applyPushParameters(to: params)
 
             let account = try core.createAccount(params: params)
             core.addAuthInfo(info: auth)
@@ -208,8 +208,28 @@ final class SipManager: ObservableObject {
         appLog("SipPhone: VoIP push token \(token == nil ? "removed" : "received")")
         // Re-register with the new Contact parameters so the PBX learns the token.
         guard let account = core.defaultAccount, let params = account.params?.clone() else { return }
-        params.contactUriParameters = pushContactParameters ?? ""
+        applyPushParameters(to: params)
         account.params = params
+    }
+
+    /// How long a registration lasts. With a push token: 7 days, so the PBX keeps showing the extension
+    /// online while iOS keeps the app asleep (ModuleSipPhonePush 1.6+ allows it; other PBXs shorten it to
+    /// their own maximum). A call's push or opening the app renews it. Without a token the app can't be
+    /// woken, so it registers for an hour, as linphone does by default.
+    static let sleepingRegistration = 7 * 24 * 3600
+    static let awakeRegistration = 3600
+
+    private func applyPushParameters(to params: AccountParams) {
+        params.contactUriParameters = pushContactParameters ?? ""
+        params.expires = pushToken == nil ? Self.awakeRegistration : Self.sleepingRegistration
+    }
+
+    /// The app came to the screen: register again, so the PBX has the phone's current address (it may
+    /// have changed while the app slept) and the 7 days start over.
+    func appBecameActive() {
+        guard started, core.defaultAccount != nil else { return }
+        appLog("SipPhone: app became active, renewing the registration")
+        core.refreshRegisters()
     }
 
     /// A VoIP push arrived: register right away so the PBX sees the app is awake and dials it.

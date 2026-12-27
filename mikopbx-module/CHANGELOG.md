@@ -3,6 +3,15 @@
 Download a version from the [Releases page](https://github.com/royhoshen2023/sip-client-ios/releases/latest).
 Install it in MikoPBX under **Modules → Install from file**, then enable it. An update keeps its settings.
 
+## 1.6.0
+
+- **Online while the app sleeps, for up to 7 days.** Extensions that use the SipPhone app may now
+  register for up to 7 days instead of an hour or two, so they stay online (in MikoPBX and on other
+  phones' BLF) while iOS keeps the app asleep. Every call and every time the app is opened renews it.
+  Needs SipPhone 0.0.5 or later; older versions stay online for an hour as before. Other extensions are
+  not affected.
+- `diagnose.php` shows each app extension's `maximum_expiration`.
+
 ## 1.5.0
 
 - **Push relay by default.** Pushes go through the SipPhone push relay (`https://push.hkb57.link`), so the
