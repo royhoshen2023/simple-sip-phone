@@ -26,6 +26,19 @@ For a phone app that talks to your own MikoPBX, **TestFlight** is usually the ri
 3. **Push (VoIP calls while the app is closed).** Release builds get **production** push tokens. The app announces `pn-provider=apns` and the MikoPBX module sends to production automatically (through the relay, or to `api.push.apple.com` with its own key). The same `.p8` key works for development and production, so nothing changes on the PBX.
    - **Push relay:** App Store users' PBXs send pushes through the relay you run (`push-relay/`, at `https://push.hkb57.link`), which holds the `.p8`. Keep it running: if it's down, their phones only ring while the app is open. Setup and updates: [push-relay/README.md](push-relay/README.md).
 
+## Reminders for upcoming versions
+
+Check this list when preparing each new version; remove an item once it's done.
+
+- **0.0.6 or 0.0.7: SIP over TLS.** Registering with transport TLS fails with "io error": the TLS
+  connection fails before the PBX answers. Most likely cause: MikoPBX's default self-signed
+  certificate (and an IP address never matches a certificate's name). SipPhone trusts it for the
+  extension list (`ExtensionDirectory.swift`) but linphone doesn't for SIP. Planned fix: remember the
+  PBX's certificate on the first TLS connection and accept only that one afterwards (also when
+  connecting by IP); optionally turn on SRTP when TLS is used. PBX side to check first: TLS listening
+  on 5061 (`openssl s_client -connect <PBX>:5061`), no `:5060` in the Server field, TCP 5061 forwarded
+  for outside use, the extension's Transport protocol including TLS.
+
 ## Upload a build (every release)
 
 1. In Xcode, choose **Any iOS Device (arm64)** as the run destination (top bar), not a simulator or your phone.
