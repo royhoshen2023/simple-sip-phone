@@ -46,6 +46,7 @@ SEE WHO'S AVAILABLE
 
 A FAMILIAR KEYPAD
 • Dial extensions, outside numbers, SIP addresses or IP phones directly
+• Type an extension's number to see its name and live status before you call
 • Send tones during a call, for example to open a door station or use voice menus
 • Mute and speaker controls
 
@@ -73,6 +74,15 @@ Simple Sip Phone is free software under the GNU GPL v3. The full source code, th
 sip,voip,pbx,softphone,extension,office phone,desk phone,business calls,intercom,blf,sip phone
 
 ## What's New
+
+**0.0.4** (build 50):
+```
+See who you're calling before you dial.
+
+• Names on the keypad: type an extension's number and its name and live status appear under it, such as "Reception · Free", so you know who you're calling and whether they can answer.
+• New launch screen: SipPhone opens with its icon instead of a blank screen.
+• Fixed a rare case where a call answered the moment the phone woke up could connect after its call screen had already closed.
+```
 
 **0.0.3** (build 46):
 ```
