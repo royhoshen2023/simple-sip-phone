@@ -64,6 +64,21 @@ Extra things App Review checks for this app:
 
 Then: your app → **App Store** tab → fill in the version page → choose the build → **Add for Review** → **Submit**.
 
+## Releasing the MikoPBX module
+
+App Store users download ModuleSipPhonePush from the repository's Releases page, which
+`.github/workflows/module-release.yml` fills in when a `module-v*` tag is pushed. For a new version:
+
+1. Raise `version` in `mikopbx-module/ModuleSipPhonePush/module.json`.
+2. Add a `## X.Y.Z` section at the top of `mikopbx-module/CHANGELOG.md`. It becomes the release notes.
+3. Commit to `main`, then tag that commit and push the tag:
+   ```bash
+   git tag module-vX.Y.Z && git push origin module-vX.Y.Z
+   ```
+
+The workflow refuses a tag whose version differs from `module.json` or has no changelog section. It
+checks the PHP files, builds the zip with `build.sh` and publishes the release with the zip attached.
+
 ## Private distribution to a company
 
 If the app is only for one organisation's staff, an **Unlisted App** (request it from Apple after a normal review) or **Custom App** via Apple Business Manager keeps it out of search. Both still go through App Review.

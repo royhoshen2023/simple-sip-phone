@@ -53,11 +53,14 @@ fail2ban blocks brute-force attempts. Each entry returns `number`, `name` and `s
 
 ## Install
 
-1. Build the zip (or use the one attached to the release):
+1. Download `ModuleSipPhonePush-<version>.zip` from the
+   [latest release](https://github.com/royhoshen2023/sip-client-ios/releases/latest). What changed in
+   each version is in [CHANGELOG.md](../CHANGELOG.md). To build the zip from source instead:
    ```bash
    ./mikopbx-module/build.sh
    ```
-2. In MikoPBX open **Modules → Install from file** and upload `ModuleSipPhonePush.zip`, then enable it.
+2. In MikoPBX open **Modules → Install from file** and upload the zip, then enable it. An update keeps
+   the module's settings.
 3. Open the module's page. **Send pushes via** is already **SipPhone push relay**: nothing to enter.
    (Only with your own build of the app: choose your own key, enter your **Team ID** and the key's
    **Key ID**, and paste the contents of the `.p8` file.) Save.
@@ -66,13 +69,17 @@ fail2ban blocks brute-force attempts. Each entry returns `number`, `name` and `s
 
 ## Troubleshooting
 
-Over SSH, the diagnostics script shows what the module sees and can send a test push:
+The diagnostics script runs on the PBX over SSH. It shows what the module sees and can send a test push.
+MikoPBX accepts SSH only with a key: add your computer's public key (e.g. `~/.ssh/id_ed25519.pub`)
+under **System → General settings → SSH → Authorized SSH Keys**, connect with `ssh root@<PBX address>`,
+and choose the shell (Console) in MikoPBX's menu. The module's folder differs between installs, so this
+finds the script first:
 
 ```
-cd /storage/usbdisk1/mikopbx/custom_modules/ModuleSipPhonePush
-php -f bin/diagnose.php 201          # overview + extension 201's registrations
-php -f bin/diagnose.php 201 push     # test push: the iPhone should ring for ~25 s
-php -f bin/diagnose.php 201 reload   # regenerate pjsip.conf and show 201's qualify settings
+d=$(dirname "$(find /storage /offload -path '*ModuleSipPhonePush/bin/diagnose.php' 2>/dev/null | head -1)")
+php -f $d/diagnose.php 201          # overview + extension 201's registrations
+php -f $d/diagnose.php 201 push     # test push: the iPhone rings for ~25 s, with no call behind it
+php -f $d/diagnose.php 201 reload   # regenerate pjsip.conf and show 201's qualify settings
 ```
 
 **HTTP/2:** APNs only accepts HTTP/2. If PHP's libcurl can't do it (common on MikoPBX), the module

@@ -1,0 +1,64 @@
+# Builds ModuleSipPhonePush and publishes it as a GitHub release when a tag module-vX.Y.Z is
+# pushed. Release steps: DEPLOY.md, "Releasing the MikoPBX module".
+name: Module release
+
+on:
+  push:
+    tags: ["module-v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check the tag matches module.json and the changelog
+        run: |
+          version="${GITHUB_REF_NAME#module-v}"
+          found=$(php -r 'echo json_decode(file_get_contents("mikopbx-module/ModuleSipPhonePush/module.json"), true)["version"];')
+          if [ "$found" != "$version" ]; then
+            echo "::error::The tag is $GITHUB_REF_NAME but module.json says version $found"
+            exit 1
+          fi
+          if ! grep -qx "## $version" mikopbx-module/CHANGELOG.md; then
+            echo "::error::mikopbx-module/CHANGELOG.md has no \"## $version\" section"
+            exit 1
+          fi
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+
+      - name: Check the PHP files
+        run: find mikopbx-module/ModuleSipPhonePush -name '*.php' -print0 | xargs -0 -n1 php -l
+
+      - name: Build the zip
+        run: |
+          ./mikopbx-module/build.sh
+          mv mikopbx-module/ModuleSipPhonePush.zip "ModuleSipPhonePush-$VERSION.zip"
+
+      - name: Write the release notes
+        run: |
+          repo="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
+          {
+            awk -v heading="## $VERSION" '$0 == heading {on = 1; next} on && /^## / {exit} on' mikopbx-module/CHANGELOG.md
+            cat <<EOF
+
+          ## Install
+
+          1. Download **ModuleSipPhonePush-$VERSION.zip** below.
+          2. In MikoPBX, open **Modules → Install from file**, upload the zip, then enable the module. An update keeps its settings.
+          3. On the module's page, **Send pushes via** is already **SipPhone push relay**: nothing to enter.
+          4. Sign in to the SipPhone app (App Store) on your iPhone. Within a minute it appears under **Devices with push enabled**, and calls ring even when the app is closed.
+
+          Setup and troubleshooting: $repo/blob/main/mikopbx-module/ModuleSipPhonePush/README.md
+          EOF
+          } > notes.md
+          cat notes.md
+
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" "ModuleSipPhonePush-$VERSION.zip" \
+            --verify-tag --title "ModuleSipPhonePush $VERSION" --notes-file notes.md
