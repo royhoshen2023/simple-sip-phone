@@ -103,7 +103,6 @@ private struct ExtensionRow: View {
     let call: () -> Void
 
     private var isDisabled: Bool { ext.isDisabled }
-    private var shown: ExtensionPresence? { ext.shownState(live: state) }
 
     var body: some View {
         HStack(spacing: 12) {
@@ -132,9 +131,14 @@ private struct ExtensionRow: View {
 
     private var label: String { ext.statusText(live: state) }
 
-    private var color: Color {
+    private var color: Color { ext.statusColor(live: state) }
+}
+
+extension WatchedExtension {
+    /// The status dot's colour, on the Extensions tab and the Keypad.
+    func statusColor(live: ExtensionPresence?) -> Color {
         if isDisabled { return .gray.opacity(0.4) }
-        switch shown {
+        switch shownState(live: live) {
         case .available?: return .green
         case .ringing?: return .orange
         case .onCall?, .onHold?: return .red

@@ -94,6 +94,13 @@ final class PresenceManager: ObservableObject {
         watched.first { $0.number == number }?.name ?? ""
     }
 
+    /// The extension whose number is exactly what was typed on the Keypad ("203", not "20"), if any.
+    func extensionMatching(_ typed: String) -> WatchedExtension? {
+        let number = typed.trimmingCharacters(in: .whitespaces)
+        guard !number.isEmpty else { return nil }
+        return watched.first { $0.number == number }
+    }
+
     // MARK: - Extension list from the PBX
 
     /// Loads all extensions from MikoPBX (needs the SipPhone push module) and watches each one.

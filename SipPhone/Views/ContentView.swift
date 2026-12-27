@@ -75,6 +75,7 @@ struct AccountView: View {
 struct DialerView: View {
     @EnvironmentObject var sip: SipManager
     @ObservedObject private var history = CallHistory.shared
+    @ObservedObject private var presence = PresenceManager.shared
     @State private var number = ""
 
     var body: some View {
@@ -106,7 +107,13 @@ struct DialerView: View {
                 .padding(.horizontal, 24)
                 .accessibilityLabel("Number")
 
-            Spacer(minLength: 20)
+            matchedExtension
+                .frame(height: 22)   // the same with or without a match, so the keypad doesn't move
+                .padding(.horizontal, 24)
+
+            // The name line already keeps the keypad away from the number, so this may shrink to
+            // nothing: the whole Keypad still fits an iPhone SE.
+            Spacer(minLength: 0)
 
             KeypadGrid { key in number.append(key) }
 
@@ -139,6 +146,28 @@ struct DialerView: View {
             .padding(.bottom, 24)
         }
         .frame(maxWidth: .infinity)
+    }
+
+    /// The PBX extension the typed number belongs to, with its live status, as on the Extensions tab.
+    @ViewBuilder private var matchedExtension: some View {
+        if let ext = presence.extensionMatching(number) {
+            let live = presence.presence[ext.number]
+            let status = ext.statusText(live: live)
+            HStack(spacing: 6) {
+                Circle().fill(ext.statusColor(live: live)).frame(width: 8, height: 8)
+                if !ext.name.isEmpty {
+                    Text(ext.name).foregroundStyle(.primary)
+                    Text("·").foregroundStyle(.secondary)
+                }
+                Text(status).foregroundStyle(.secondary)
+            }
+            .font(.subheadline)
+            .lineLimit(1)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(ext.name.isEmpty ? status : "\(ext.name), \(status)")
+        } else {
+            Color.clear   // keeps the line's height when nothing matches
+        }
     }
 
     /// Calls the typed number; with nothing typed, fills in the last number called (like the Phone app).
