@@ -468,6 +468,21 @@ final class CallKitManager: NSObject, CXProviderDelegate {
         action.fulfill()
     }
 
+    /// CallKit gave up waiting for an action to be fulfilled. Only the push case holds one: Accept tapped
+    /// before the INVITE arrived. The call screen has failed by then, so end it and turn the late INVITE
+    /// away rather than answering a call the user can no longer see.
+    func provider(_ provider: CXProvider, timedOutPerforming action: CXAction) {
+        guard let answer = pendingAnswer, action.uuid == answer.uuid else {
+            appLog("SipPhone: CallKit timed out \(type(of: action))")
+            return
+        }
+        appLog("SipPhone: CallKit gave up on Accept before the INVITE arrived, ending the call screen")
+        declineNextInviteUntil = Date().addingTimeInterval(Self.inviteWait)   // rejected (603) when it comes
+        if let c = pushCaller { CallHistory.shared.addMissedPush(number: c.number, name: c.name) }
+        if let id = callUUID { provider.reportCall(with: id, endedAt: Date(), reason: .failed) }
+        reset()
+    }
+
     func provider(_ provider: CXProvider, didActivate audioSession: AVAudioSession) {
         sip.core.activateAudioSession(activated: true)
     }
