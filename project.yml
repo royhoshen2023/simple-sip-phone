@@ -65,6 +65,8 @@ targets:
         com.apple.developer.siri: true
         # Granted by Apple (CarPlay communication app): SipPhone on the car screen.
         com.apple.developer.carplay-communication: true
+    # Shared scheme "SipPhone", written on every `xcodegen generate` (also what Xcode Cloud builds).
+    scheme: {}
     configFiles:
       Debug: Config/Signing.xcconfig
       Release: Config/Signing.xcconfig

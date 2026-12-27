@@ -13,7 +13,7 @@ You need a Mac with Xcode 15 or later and a real iPhone (CallKit and VoIP push d
 brew install xcodegen
 ```
 ```bash
-cd SipPhone && xcodegen generate && open SipPhone.xcodeproj
+xcodegen generate && open SipPhone.xcodeproj
 ```
 
 1. Create `Config/Local.xcconfig` (it isn't committed) with your Apple team ID, which you can see in
@@ -26,6 +26,9 @@ cd SipPhone && xcodegen generate && open SipPhone.xcodeproj
 3. The first time, on the iPhone turn on **Settings → Privacy & Security → Developer Mode** (it restarts), and
    trust your Apple ID under **Settings → General → VPN & Device Management**.
 4. In the app, open **Account**, enter your extension, password and server, then tap **Save & register**.
+
+After each `git pull`, run `xcodegen generate` again: the Xcode project isn't in git. The version, build
+number, settings and the SipPhone scheme all come from `project.yml`.
 
 Push Notifications (needed to ring while the app is closed) are on, which needs a **paid** Apple Developer
 account. With a free account, remove the `entitlements` block from `project.yml` to build.
