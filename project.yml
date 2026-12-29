@@ -87,4 +87,4 @@ targets:
         SUPPORTS_MACCATALYST: NO
         # Raise MARKETING_VERSION for each release and CURRENT_PROJECT_VERSION for every upload.
         MARKETING_VERSION: "0.0.5"
-        CURRENT_PROJECT_VERSION: "51"
+        CURRENT_PROJECT_VERSION: "52"

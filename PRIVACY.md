@@ -1,6 +1,6 @@
 # Privacy Policy: Simple Sip Phone
 
-_Effective 24 December 2026_
+_Effective 29 December 2026_
 
 Simple Sip Phone is a phone app for your own office phone system (PBX). It is built so that
 **the developer never receives your calls, contacts or account details**: there is no account
@@ -15,6 +15,8 @@ The app stores these on your device only:
 - **Your SIP account settings:** extension number, PBX address and transport. Your **SIP password** is kept in the iPhone's Keychain.
 - **Your call history** (Recents): number, name, time, length and outcome of each call.
 - **The extension list** last downloaded from your PBX, so the Extensions tab opens quickly.
+- **Call recordings you play** in the Recordings tab, kept in the app's cache so they play again
+  at once. iOS may remove them when it needs space; signing out (Account → Unregister) deletes them.
 
 Deleting the app removes all of this. You can also clear your call history in the app
 (Recents → Clear).
@@ -26,13 +28,14 @@ The app only connects to the PBX you enter, plus Apple's services described belo
 **To your PBX** (run by you or your organisation, not by us):
 
 - Your extension number and password, to sign in (SIP registration, and HTTPS sign-in to fetch
-  the extension list).
+  the extension list and the recordings of your calls).
 - Your calls: the audio, the numbers you call and the numbers that call you.
 - Requests for other extensions' status (busy, free and so on).
 - Your iPhone's **push token**, so the PBX can wake the app for incoming calls.
 
 Whoever runs the PBX may keep logs or recordings of calls under their own policies.
-Ask your PBX administrator about those.
+Ask your PBX administrator about those. If the administrator allows it, the app's Recordings tab
+downloads the PBX's recordings of the calls you made or answered, straight from your PBX.
 
 **Through the SipPhone push relay** (run by the developer; only if your PBX's push module sends
 through it, which is its default):

@@ -79,13 +79,17 @@ class SipPhonePushConf extends ConfigClass
     }
 
     /**
-     * GET /pbxcore/api/sipphone/extensions for the app's Extensions tab. Marked "no auth" for
-     * MikoPBX's API keys: the controller checks the extension's own SIP credentials instead.
+     * The app's API: /pbxcore/api/sipphone/extensions for the Extensions tab, /recordings and
+     * /recordings/play for the Recordings tab. Marked "no auth" for MikoPBX's API keys: the
+     * controllers check the extension's own SIP credentials instead.
      */
     public function getPBXCoreRESTAdditionalRoutes(): array
     {
+        $prefix = ExtensionsApiController::PREFIX;
         return [
-            [ExtensionsApiController::class, 'listAction', ExtensionsApiController::PREFIX, 'get', '/extensions', true],
+            [ExtensionsApiController::class, 'listAction', $prefix, 'get', '/extensions', true],
+            [RecordingsApiController::class, 'listAction', $prefix, 'get', '/recordings', true],
+            [RecordingsApiController::class, 'playAction', $prefix, 'get', '/recordings/play', true],
         ];
     }
 

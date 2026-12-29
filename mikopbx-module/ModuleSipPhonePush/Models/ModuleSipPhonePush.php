@@ -59,6 +59,12 @@ class ModuleSipPhonePush extends ModulesModelsBase
      */
     public $wait_seconds;
 
+    /**
+     * 1: app users may list and play the recordings of their own calls (Recordings tab). Off by default.
+     * @Column(type="integer", default="0", nullable=true)
+     */
+    public $app_recordings;
+
     public function initialize(): void
     {
         $this->setSource('m_ModuleSipPhonePush');

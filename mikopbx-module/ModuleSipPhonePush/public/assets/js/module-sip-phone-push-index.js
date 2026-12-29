@@ -43,6 +43,7 @@ var ModuleSipPhonePush = {
 		};
 
 		ModuleSipPhonePush.$mode.dropdown({ onChange: ModuleSipPhonePush.showModeFields });
+		$('#app-recordings-toggle').checkbox();
 		ModuleSipPhonePush.showModeFields();
 
 		Form.$formObj = ModuleSipPhonePush.$formObj;
@@ -51,6 +52,7 @@ var ModuleSipPhonePush = {
 		Form.cbBeforeSendForm = function (settings) {
 			var result = settings;
 			result.data = ModuleSipPhonePush.$formObj.form('get values');
+			result.data.app_recordings = $('#app_recordings').is(':checked') ? '1' : '0';
 			return result;
 		};
 		Form.cbAfterSendForm = function () {

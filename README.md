@@ -90,6 +90,18 @@ offline or disabled**. Tap the phone button to call one, pull down to reload, or
   ports. Self-signed certificates are accepted for that host only.
 - The MikoPBX firewall must allow the **WEB** service from the phone's network.
 
+## Recordings tab
+
+The **Recordings** tab lists the PBX's recordings of the calls this extension made or answered, newest first. Tap
+one to listen; drag the slider to jump. Needs the Simple Sip Phone module 1.7.0 or later, with **Let app users play
+recordings of their own calls** turned on in its settings (off by default), and call recording on in MikoPBX.
+
+- The list comes from `GET /pbxcore/api/sipphone/recordings`, signed in like the extension list. An extension only
+  gets calls it took part in: the called party of the recorded leg, or the caller from its own SIP channel.
+- Tapping one downloads it from `GET /pbxcore/api/sipphone/recordings/play?id=…` as MP3 (the module converts
+  MikoPBX's WebM/Opus recordings, which iOS can't play), then plays it. A 5-minute call is about 1.2 MB.
+  Downloaded recordings stay in the app's cache until iOS clears it or the user signs out.
+
 ## CarPlay and Siri
 
 - **CarPlay**: SipPhone shows up on the car's screen with a **Recents** tab and an **Extensions** tab (with live
@@ -123,6 +135,7 @@ See [DEPLOY.md](DEPLOY.md) for TestFlight and App Store. The app icon's source i
 - `SIP/CallHistory.swift`, `Views/RecentsView.swift`: the Recents tab (call log saved on the device; missed calls show a badge)
 - `SIP/ExtensionDirectory.swift`: downloads the extension list from MikoPBX
 - `SIP/PresenceManager.swift`, `Views/ExtensionsView.swift`: the Extensions tab (list plus SIP presence subscriptions)
+- `SIP/Recordings.swift`, `Views/RecordingsView.swift`: the Recordings tab (list, download and player)
 - `SIP/PushKitManager.swift`: receives VoIP pushes and hands them to CallKit
 - `SIP/CallIntentHandler.swift`: Siri calling and redial from the Phone app's Recents
 - `Resources/en.lproj/AppIntentVocabulary.plist`: Siri's example phrases (required for upload)

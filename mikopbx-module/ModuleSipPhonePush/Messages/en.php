@@ -1,9 +1,9 @@
 <?php
 return [
-    'repModuleSipPhonePush'                 => 'SipPhone push - %represent%',
-    'mo_ModuleModuleSipPhonePush'           => 'SipPhone push',
-    'BreadcrumbModuleSipPhonePush'          => 'SipPhone push',
-    'SubHeaderModuleSipPhonePush'           => 'Wake the SipPhone iOS app for incoming calls',
+    'repModuleSipPhonePush'                 => 'Simple Sip Phone - %represent%',
+    'mo_ModuleModuleSipPhonePush'           => 'Simple Sip Phone',
+    'BreadcrumbModuleSipPhonePush'          => 'Simple Sip Phone',
+    'SubHeaderModuleSipPhonePush'           => 'Incoming calls and call recordings for the Simple Sip Phone iOS app',
     'module_sipphonepush_Intro'             => 'When an extension is called, this module sends an Apple VoIP push to its SipPhone app, waits for the app to wake up and register, and then lets the call ring. Phones without the app are not affected.',
     'module_sipphonepush_ModeHeader'        => 'How pushes are sent',
     'module_sipphonepush_PushMode'          => 'Send pushes via',
@@ -18,6 +18,9 @@ return [
     'module_sipphonepush_AuthKey'           => 'Auth key: paste the contents of the AuthKey_XXXXXXXXXX.p8 file',
     'module_sipphonepush_AuthKeyStored'     => 'A key is stored. Leave this empty to keep it.',
     'module_sipphonepush_WaitSeconds'       => 'Seconds to wait for the phone to wake up (3–30)',
+    'module_sipphonepush_RecordingsHeader'  => 'Call recordings in the app',
+    'module_sipphonepush_AppRecordings'     => 'Let app users play recordings of their own calls',
+    'module_sipphonepush_RecordingsInfo'    => 'Adds the recordings of the calls an extension made or answered to the Recordings tab of its SipPhone app, signed in with the extension\'s SIP password. Users never see other extensions\' calls. Needs call recording turned on in MikoPBX (General settings → Call recording), and SipPhone 0.0.5 or later.',
     'module_sipphonepush_DevicesHeader'     => 'Devices with push enabled',
     'module_sipphonepush_NoDevices'         => 'No devices yet. They appear here within a minute of the app registering.',
     'module_sipphonepush_ColExtension'      => 'Extension',

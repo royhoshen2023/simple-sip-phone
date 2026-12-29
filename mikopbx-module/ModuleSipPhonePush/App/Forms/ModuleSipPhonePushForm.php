@@ -4,6 +4,7 @@ namespace Modules\ModuleSipPhonePush\App\Forms;
 
 use MikoPBX\AdminCabinet\Forms\BaseForm;
 use Modules\ModuleSipPhonePush\Lib\PushSender;
+use Phalcon\Forms\Element\Check;
 use Phalcon\Forms\Element\Hidden;
 use Phalcon\Forms\Element\Numeric;
 use Phalcon\Forms\Element\Select;
@@ -34,5 +35,10 @@ class ModuleSipPhonePushForm extends BaseForm
             'style'     => 'width: 80px;',
             'value'     => $entity->wait_seconds ?? 20,
         ]));
+        $recordings = ['value' => '1'];
+        if ((int)$entity->app_recordings === 1) {
+            $recordings['checked'] = 'checked';
+        }
+        $this->add(new Check('app_recordings', $recordings));
     }
 }

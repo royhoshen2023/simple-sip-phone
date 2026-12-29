@@ -1,7 +1,16 @@
-# ModuleSipPhonePush changelog
+# Simple Sip Phone module (ModuleSipPhonePush) changelog
 
 Download a version from the [Releases page](https://github.com/royhoshen2023/sip-client-ios/releases/latest).
 Install it in MikoPBX under **Modules → Install from file**, then enable it. An update keeps its settings.
+
+## 1.7.0
+
+- **Call recordings in the app.** A new setting, **Let app users play recordings of their own calls** (off by
+  default), lets the SipPhone app's new Recordings tab (SipPhone 0.0.5 and later) list and play the recordings of
+  the calls an extension made or answered, signed in with its SIP password. Users never get other extensions'
+  calls. WebM recordings are converted to MP3 for the iPhone.
+- **New name:** the module shows as **Simple Sip Phone** in MikoPBX, like the app on the App Store. Its ID stays
+  `ModuleSipPhonePush`, so an update keeps its settings and devices.
 
 ## 1.6.0
 

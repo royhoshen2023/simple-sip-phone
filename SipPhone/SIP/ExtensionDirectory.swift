@@ -13,7 +13,7 @@ enum DirectoryError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .notConfigured: return "Set up your SIP account first."
-        case .moduleMissing: return "Install the SipPhone module on MikoPBX to see all extensions: in the PBX web interface, go to Modules, upload ModuleSipPhonePush.zip and enable it."
+        case .moduleMissing: return "Install the Simple Sip Phone module on MikoPBX to see all extensions: in the PBX web interface, go to Modules, upload ModuleSipPhonePush.zip and enable it."
         case .unauthorized: return "The PBX rejected your extension or SIP password."
         case .http(let code): return "The PBX returned HTTP \(code)."
         case .badResponse: return "Unexpected answer from the PBX."
@@ -21,7 +21,8 @@ enum DirectoryError: LocalizedError {
     }
 }
 
-/// Fetches all extensions from MikoPBX using the account's own SIP credentials (no API key).
+/// Fetches all extensions from MikoPBX using the account's own SIP credentials (no API key), and makes
+/// the module's other calls (Recordings) at the address that answered.
 final class ExtensionDirectoryClient: NSObject, URLSessionDelegate {
     static let shared = ExtensionDirectoryClient()
 
@@ -91,6 +92,56 @@ final class ExtensionDirectoryClient: NSObject, URLSessionDelegate {
         appLog("SipPhone: unexpected extension list reply from \(url): \(snippet)")
         // Without the SipPhone module, MikoPBX answers this address with its own page or error JSON.
         throw DirectoryError.moduleMissing
+    }
+
+    // MARK: - Other module calls
+
+    /// The PBX web address that answered last; finds it first (by loading the extension list) if needed.
+    private func workingBase(_ settings: AccountSettings) async throws -> URL {
+        guard settings.isComplete else { throw DirectoryError.notConfigured }
+        func saved() -> URL? {
+            let address = UserDefaults.standard.string(forKey: Self.workingBaseKey)
+            return settings.webBaseCandidates.first { $0.absoluteString == address }
+        }
+        if let base = saved() { return base }
+        _ = try await fetch(settings)
+        guard let base = saved() else { throw DirectoryError.notConfigured }
+        return base
+    }
+
+    private func moduleRequest(_ path: String, query: [URLQueryItem], settings: AccountSettings,
+                               timeout: TimeInterval) async throws -> URLRequest {
+        let base = try await workingBase(settings)
+        guard var components = URLComponents(string: base.absoluteString + "/pbxcore/api/sipphone/" + path) else {
+            throw DirectoryError.notConfigured
+        }
+        components.queryItems = query.isEmpty ? nil : query
+        guard let url = components.url else { throw DirectoryError.notConfigured }
+        lock.withLock { trustedHost = base.host }
+
+        var request = URLRequest(url: url, timeoutInterval: timeout)
+        let credentials = Data("\(settings.username):\(settings.password)".utf8).base64EncodedString()
+        request.setValue("Basic \(credentials)", forHTTPHeaderField: "Authorization")
+        return request
+    }
+
+    /// GET /pbxcore/api/sipphone/<path>: the body and the HTTP status.
+    func get(_ path: String, query: [URLQueryItem] = [], settings: AccountSettings) async throws -> (Data, Int) {
+        var request = try await moduleRequest(path, query: query, settings: settings, timeout: 15)
+        request.setValue("application/json", forHTTPHeaderField: "Accept")
+        let (data, response) = try await session.data(for: request)
+        return (data, (response as? HTTPURLResponse)?.statusCode ?? 0)
+    }
+
+    /// Downloads /pbxcore/api/sipphone/<path> to a temporary file: its location, the HTTP status and
+    /// the MIME type. The caller moves or deletes the file. A long timeout: the PBX may convert the
+    /// recording first.
+    func download(_ path: String, query: [URLQueryItem] = [],
+                  settings: AccountSettings) async throws -> (file: URL, status: Int, mimeType: String?) {
+        let request = try await moduleRequest(path, query: query, settings: settings, timeout: 90)
+        let (file, response) = try await session.download(for: request)
+        let http = response as? HTTPURLResponse
+        return (file, http?.statusCode ?? 0, http?.mimeType)
     }
 
     // MikoPBX normally uses a self-signed certificate: trust it, but only for the PBX's own host.

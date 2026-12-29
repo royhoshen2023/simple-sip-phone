@@ -7,7 +7,7 @@ struct ContentView: View {
     @ObservedObject private var notifier = MissedCallNotifier.shared
     @State private var tab = Tab.keypad
 
-    enum Tab { case keypad, recents, extensions, account }
+    enum Tab { case keypad, recents, extensions, recordings, account }
 
     var body: some View {
         if sip.phase == .idle {
@@ -22,6 +22,9 @@ struct ContentView: View {
                 ExtensionsView()
                     .tabItem { Label("Extensions", systemImage: "person.3.fill") }
                     .tag(Tab.extensions)
+                RecordingsView()
+                    .tabItem { Label("Recordings", systemImage: "waveform") }
+                    .tag(Tab.recordings)
                 AccountView()
                     .tabItem { Label("Account", systemImage: "person.crop.circle") }
                     .tag(Tab.account)

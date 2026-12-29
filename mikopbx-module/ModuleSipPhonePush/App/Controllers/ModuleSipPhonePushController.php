@@ -73,6 +73,8 @@ class ModuleSipPhonePushController extends BaseController
             $record->auth_key = $newKey;
         }
         $record->wait_seconds = max(3, min(30, (int)($data['wait_seconds'] ?? 20)));
+        $recordings = strtolower((string)($data['app_recordings'] ?? ''));
+        $record->app_recordings = in_array($recordings, ['1', 'on', 'true'], true) ? 1 : 0;
 
         $this->saveEntity($record);
     }

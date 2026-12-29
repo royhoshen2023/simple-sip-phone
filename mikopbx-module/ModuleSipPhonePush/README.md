@@ -1,4 +1,4 @@
-# ModuleSipPhonePush for MikoPBX
+# Simple Sip Phone module for MikoPBX (ModuleSipPhonePush)
 
 Wakes the **SipPhone** iOS app with an Apple VoIP push when its extension is called, so calls ring on the
 lock screen and Home Screen even when the app is closed.
@@ -46,6 +46,23 @@ The module also adds `GET /pbxcore/api/sipphone/extensions`, which the app's **E
 extensions. It needs no API key. The caller signs in with HTTP Basic auth using its **own extension number and SIP
 password**, and disabled extensions are refused. Failed sign-ins are logged like web-interface failures, so
 fail2ban blocks brute-force attempts. Each entry returns `number`, `name` and `status` (Available, Unavailable or Disabled).
+
+## Call recordings for the app (v1.7.0)
+
+With **Let app users play recordings of their own calls** turned on (module settings, **off by default**), the app's
+**Recordings** tab lists and plays the recordings of the calls the signed-in extension made or answered:
+
+- `GET /pbxcore/api/sipphone/recordings?offset=0&limit=50`: newest first, signed in like the extension list. Each
+  entry has `id`, `time` (Unix time), `direction` (`in`/`out`), `number` and `name` of the other party, and
+  `duration` (seconds talked). With the setting off it answers `enabled: false` and no recordings.
+- `GET /pbxcore/api/sipphone/recordings/play?id=<id>`: the recording. MP3 as it is; WebM/Opus (MikoPBX 2025 and
+  later) and WAV are converted to mono MP3 with MikoPBX's own conversion cache, because iOS can't play WebM.
+  Recordings moved to S3 storage are fetched as the web interface does.
+- An extension only gets calls it took part in: the called party (`dst_num`) of the recorded leg, or the caller
+  (`src_num`) from its own SIP channel, so an outside caller showing the extension's number doesn't count. Any
+  other id answers 404.
+
+Call recording must be on in MikoPBX (**General settings → Call recording**).
 
 ## Requirements
 

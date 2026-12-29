@@ -170,6 +170,10 @@ final class SipManager: ObservableObject {
         core.clearAllAuthInfo()
         if !removeOnly {
             isRegistered = false; registrationText = "Not registered"
+            // Signed out: the call recordings downloaded for this account go too.
+            RecordingPlayer.shared.stop()
+            RecordingsStore.shared.clear()
+            RecordingPlayer.clearCache()
         }
     }
 

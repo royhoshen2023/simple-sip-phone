@@ -48,6 +48,15 @@
         {{ form.render('wait_seconds') }}
     </div>
 
+    <h4 class="ui dividing header">{{ t._('module_sipphonepush_RecordingsHeader') }}</h4>
+    <div class="field">
+        <div class="ui toggle checkbox" id="app-recordings-toggle">
+            {{ form.render('app_recordings') }}
+            <label>{{ t._('module_sipphonepush_AppRecordings') }}</label>
+        </div>
+    </div>
+    <div class="ui message">{{ t._('module_sipphonepush_RecordingsInfo') }}</div>
+
     {{ partial("partials/submitbutton", ['indexurl': 'module-sip-phone-push/module-sip-phone-push/index']) }}
 </form>
 
