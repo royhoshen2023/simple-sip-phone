@@ -3,7 +3,8 @@
 /**
  * Cron (every minute): remembers push tokens from current registrations of all extensions,
  * so a phone can still be woken after its registration has expired. Also makes sure extensions that
- * use the app run without qualify and accept a 7-day registration, so they stay online while the app sleeps.
+ * use the app run without qualify and accept a 7-day registration, so they stay online while the app sleeps,
+ * and shows them as free while a push can wake the app (WakeState).
  */
 
 use MikoPBX\Common\Models\Sip;
@@ -12,6 +13,7 @@ use MikoPBX\Core\System\Util;
 use MikoPBX\Core\System\SystemMessages;
 use Modules\ModuleSipPhonePush\Lib\PushSender;
 use Modules\ModuleSipPhonePush\Lib\SipPhonePushConf;
+use Modules\ModuleSipPhonePush\Lib\WakeState;
 
 require_once 'Globals.php';
 
@@ -21,12 +23,18 @@ try {
         'bind'       => ['type' => 'peer', 'disabled' => '1'],
         'columns'    => 'extension',
     ]);
+    $extensions = [];
     foreach ($peers as $peer) {
         $extension = (string)$peer->extension;
         if ($extension !== '') {
             PushSender::rememberTokens($extension, PushSender::getContacts($extension));
+            $extensions[] = $extension;
         }
     }
+
+    // Extensions whose iPhone app a push can wake show as free (presence, BLF, queues), also once
+    // their registration has run out.
+    WakeState::refresh($extensions, (new PushSender())->isConfigured());
 
     // Extensions that use the iPhone app should run without qualify and accept a 7-day registration
     // (see SipPhonePushConf), so they stay online while iOS suspends the app. Check what Asterisk is

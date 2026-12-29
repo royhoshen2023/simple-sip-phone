@@ -3,6 +3,17 @@
 Download a version from the [Releases page](https://github.com/royhoshen2023/sip-client-ios/releases/latest).
 Install it in MikoPBX under **Modules → Install from file**, then enable it. An update keeps its settings.
 
+## 1.8.0
+
+- **iPhones show as free while the app sleeps, whatever the app version.** An extension whose SipPhone app
+  can be woken by a push now shows as free in the app's Extensions tab, on desk phones' BLF and to queues,
+  also once its registration has run out (App Store versions before 0.0.5 register for an hour). Before,
+  it showed offline although a call would still ring it, and queues skipped it. A call still shows as
+  ringing or on a call as usual.
+- If an iPhone doesn't answer a push (switched off, no network), it shows as unavailable until it registers
+  again.
+- `diagnose.php` shows how each app extension is shown and why.
+
 ## 1.7.0
 
 - **Call recordings in the app.** A new setting, **Let app users play recordings of their own calls** (off by

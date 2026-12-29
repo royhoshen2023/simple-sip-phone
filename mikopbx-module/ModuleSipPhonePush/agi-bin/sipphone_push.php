@@ -11,6 +11,7 @@
 use MikoPBX\Core\Asterisk\AGI;
 use MikoPBX\Core\System\SystemMessages;
 use Modules\ModuleSipPhonePush\Lib\PushSender;
+use Modules\ModuleSipPhonePush\Lib\WakeState;
 
 require_once 'Globals.php';
 
@@ -69,6 +70,8 @@ try {
         }
     }
     $agi->set_variable('SIPPHONE_PUSH_RESULT', 'timeout');
+    // Probably switched off or offline: stop showing it as free until it registers again.
+    WakeState::wakeFailed($extension, PushSender::getContacts($extension));
     SystemMessages::sysLogMsg(PushSender::LOG_TAG, sprintf(
         'Push to %s: app did not register within %d s, dialing anyway (raise "wait" in the module settings if this repeats)',
         $extension, $sender->waitSeconds()), LOG_WARNING);

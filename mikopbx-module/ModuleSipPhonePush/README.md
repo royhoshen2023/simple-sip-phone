@@ -40,6 +40,16 @@ settings and reloads PJSIP if not (at most once an hour).
 Extensions without the app are not affected: no token, no push, no wait. Extensions already on a
 call or ringing are not pushed.
 
+**Free while a push can wake it (v1.8.0):** MikoPBX shows an extension as offline once its registration
+runs out, although a push would still wake its iPhone. For each extension with a known push token, the
+module sets the extension's `Custom:<ext>` device state, which MikoPBX puts in every extension's hint, to
+`NOT_INUSE`. Presence (the app's Extensions tab), desk phones' BLF and queues then treat the iPhone as
+free, and queues ring it instead of skipping it. A call on it still shows as ringing or in use, and
+MikoPBX's own busy check before dialing is unchanged. If the phone doesn't register after a push, it is
+shown as unavailable until it registers again. A `Custom:<ext>` state set by another module is left
+alone, and turning this module off resets the states it set. MikoPBX's web interface still shows the
+registration itself.
+
 ## Extension list for the app
 
 The module also adds `GET /pbxcore/api/sipphone/extensions`, which the app's **Extensions** tab uses to list all

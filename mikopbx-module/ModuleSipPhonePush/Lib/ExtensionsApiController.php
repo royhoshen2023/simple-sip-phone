@@ -33,6 +33,7 @@ class ExtensionsApiController extends Controller
             $disabled[(string)$peer->extension] = true;
         }
         $statuses = self::currentStatuses();
+        $wakeable = WakeState::wakeable();
 
         $list = [];
         $extensions = Extensions::find([
@@ -45,12 +46,18 @@ class ExtensionsApiController extends Controller
             $list[] = [
                 'number' => $number,
                 'name'   => (string)$extension->callerid,
-                'status' => isset($disabled[$number]) ? 'Disabled' : ($statuses[$number] ?? 'Unknown'),
+                'status' => isset($disabled[$number]) ? 'Disabled' : self::shownStatus($statuses[$number] ?? 'Unknown', isset($wakeable[$number])),
             ];
         }
         usort($list, static fn($a, $b) => strnatcmp($a['number'], $b['number']));
 
         $this->response->setPayloadSuccess(['result' => true, 'data' => $list, 'you' => $me]);
+    }
+
+    /** Not registered, but a push wakes its iPhone app: free for calls, as SIP presence shows it. */
+    private static function shownStatus(string $status, bool $wakeable): string
+    {
+        return $wakeable && $status !== 'Available' ? 'Available' : $status;
     }
 
     /** @return array<string, string> extension => Available / Unavailable / Unknown */

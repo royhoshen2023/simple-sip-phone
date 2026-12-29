@@ -94,6 +94,14 @@ class SipPhonePushConf extends ConfigClass
     }
 
     /**
+     * Turned off: extensions are shown by their registration alone again (see WakeState).
+     */
+    public function onAfterModuleDisable(): void
+    {
+        WakeState::resetAll();
+    }
+
+    /**
      * Every minute, remember push tokens from current registrations.
      */
     public function createCronTasks(array &$tasks): void

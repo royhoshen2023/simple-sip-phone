@@ -85,6 +85,8 @@ offline or disabled**. Tap the phone button to call one, pull down to reload, or
   with its own extension number and SIP password, so no API key is needed. It reloads when the tab opens and every 5 minutes.
 - **Live status** comes from SIP presence: the app sends a `SUBSCRIBE` (`Event: presence`) for each extension, and
   the PBX pushes changes immediately.
+- **iPhones with SipPhone** show as free while a push can wake them (module 1.8.0 or later), also when their
+  registration has run out.
 - The app finds the PBX web interface by itself on the SIP server's host: it tries `https://<SIP host>` (port 443),
   then `https://<SIP host>:4443`, and remembers the one that works. The web interface must be on one of these
   ports. Self-signed certificates are accepted for that host only.

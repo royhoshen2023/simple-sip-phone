@@ -13,6 +13,7 @@ use MikoPBX\Core\System\Processes;
 use MikoPBX\Core\System\Util;
 use Modules\ModuleSipPhonePush\Lib\PushSender;
 use Modules\ModuleSipPhonePush\Lib\SipPhonePushConf;
+use Modules\ModuleSipPhonePush\Lib\WakeState;
 
 require_once 'Globals.php';
 
@@ -36,6 +37,19 @@ function aorSettings(string $asterisk, string $ext): string
         }
     }
     return $found ? implode(', ', $found) : '(no such AOR)';
+}
+
+/** What presence and BLF show for the extension: its hint's state (Idle, Unavailable, InUse...). */
+function hintState(string $asterisk, string $ext): string
+{
+    $out = [];
+    Processes::mwExec("{$asterisk} -rx 'core show hint {$ext}'", $out);
+    foreach ($out as $row) {
+        if (str_starts_with(trim($row), "{$ext}@") && preg_match('/State:\s*(\S+)/', $row, $m)) {
+            return $m[1];
+        }
+    }
+    return '(no hint)';
 }
 
 $sender = new PushSender();
@@ -72,6 +86,7 @@ foreach ($apps as $ext) {
     foreach (PushSender::storedTargets($ext) as $t) {
         line('  token', substr($t['token'], 0, 8) . "… {$t['provider']} {$t['topic']}");
     }
+    line('  shown as', WakeState::describe($ext) . ' | hint: ' . hintState($asterisk, $ext));
 }
 
 if ($extension !== '') {
