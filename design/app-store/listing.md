@@ -32,7 +32,7 @@ Simple Sip Phone turns your iPhone into a desk phone for your office PBX. Sign i
 RINGS LIKE A REAL PHONE
 • Incoming calls use the iPhone's own call screen: answer from the Lock Screen, with AirPods or other Bluetooth headsets, or in CarPlay
 • Calls appear in the Phone app's Recents
-• With the free SipPhone module for MikoPBX installed on your PBX, your iPhone rings even when the app is closed
+• With the free Simple Sip Phone module for MikoPBX installed on your PBX, your iPhone rings even when the app is closed, and your extension shows as available while the app sleeps
 
 IN THE CAR AND HANDS-FREE
 • In CarPlay, SipPhone shows your recent calls and every extension with its live status. Tap one to call
@@ -50,6 +50,11 @@ A FAMILIAR KEYPAD
 • Send tones during a call, for example to open a door station or use voice menus
 • Mute and speaker controls
 
+LISTEN TO YOUR CALLS
+• The Recordings tab plays your PBX's recordings of the calls you made or answered
+• Tap a call to listen, and drag to skip ahead
+• You only ever see your own calls, and your PBX administrator decides whether recordings are available
+
 NEVER MISS A CALL
 • Recents shows every call with its direction, length and outcome
 • Missed calls show a notification and a badge on the app icon, with a Call back button
@@ -65,7 +70,7 @@ PRIVATE BY DESIGN
 • No account, no ads, no tracking
 • Your password is stored in the iPhone's Keychain
 
-Requirements: a SIP extension on a PBX you can reach from your iPhone (on your network, or from the internet if your PBX allows it). The extension list and ringing while the app is closed need the free SipPhone module on MikoPBX.
+Requirements: a SIP extension on a PBX you can reach from your iPhone (on your network, or from the internet if your PBX allows it). The extension list, call recordings and ringing while the app is closed need the free Simple Sip Phone module on MikoPBX.
 
 OPEN SOURCE
 Simple Sip Phone is free software under the GNU GPL v3. The full source code, the MikoPBX module and build instructions are at github.com/royhoshen2023/sip-client-ios
@@ -74,6 +79,14 @@ Simple Sip Phone is free software under the GNU GPL v3. The full source code, th
 sip,voip,pbx,softphone,extension,office phone,desk phone,business calls,intercom,blf,sip phone
 
 ## What's New
+
+**0.0.5** (build 52):
+```
+Listen back to your calls, and stay reachable while the app is closed.
+
+• Recordings: a new tab plays your PBX's recordings of the calls you made or answered. Tap one to listen and drag to skip ahead. You only ever see your own calls. Needs the free Simple Sip Phone module 1.7 or later on your MikoPBX, with recordings turned on by your administrator.
+• Available while the app is closed: your extension now stays online on the PBX and on colleagues' phones for up to 7 days without opening the app (module 1.6 or later). Opening the app or getting a call renews it.
+```
 
 **0.0.4** (build 50):
 ```
@@ -121,6 +134,7 @@ THINGS TO TRY
 - Outgoing call: on the Keypad, dial [ECHO EXTENSION] (echo test: you hear your own voice) or [IVR EXTENSION] (a voice menu; press digits to test in-call tones). Hang up with the red button.
 - Incoming call: please contact us at [PHONE/EMAIL] during review and we will call your test extension so you can see it ring on the iOS call screen (also with the app closed or the iPhone locked).
 - Recents tab: shows the calls you made and received. If you leave our call unanswered, you also see a missed-call notification and a badge on the app icon.
+- Recordings tab: lists the PBX's recordings of the calls the test extension made or answered (we made a few test calls before submitting). Tap one to play it; drag the slider to skip. Recordings come only from the user's own PBX, and only for the signed-in extension's own calls.
 
 CARPLAY
 The app's name on the Home Screen and in CarPlay is "SipPhone".
@@ -153,7 +167,11 @@ Contact for review questions: [YOUR NAME], [EMAIL], [PHONE]
    - An **echo test or voice menu (IVR)** extension the reviewer can dial.
    - No callback number: the notes ask the reviewer to contact you, so **be ready to call the test
      extension** while the app is "In Review" (watch App Store Connect and the contact email/phone).
-4. **Push module installed** (ModuleSipPhonePush, through the push relay or with your APNs key),
-   so ringing with the app closed works for the reviewer.
-5. Test all of it yourself from **mobile data** (not your Wi-Fi) before submitting.
+4. **Push module installed** (Simple Sip Phone module 1.7.0 or later, through the push relay or with
+   your APNs key), so ringing with the app closed works for the reviewer.
+5. **Recordings for the test extension.** On the module's page, keep **Let app users play recordings
+   of their own calls** on, with call recording on in MikoPBX. Make two or three short calls
+   to and from the test extension, so the reviewer's Recordings tab isn't empty, and check
+   in the app that they play.
+6. Test all of it yourself from **mobile data** (not your Wi-Fi) before submitting.
 
