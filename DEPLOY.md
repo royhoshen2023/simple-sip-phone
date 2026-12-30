@@ -33,8 +33,9 @@ Check this list when preparing each new version; remove an item once it's done.
 - **0.0.6: new App Store screenshots.** On the 0.0.6 version page, delete the old screenshots and upload
   1 to 6 from `design/app-store/screenshots/6.9-inch` (and a 6.3-inch folder if that slot is used). They add
   the Recordings tab (3rd) and match the app's 5 tabs, keypad and Account form. 0.0.5 shipped with the old set.
-- **0.0.6: description.** The app no longer offers TLS, so in the description replace
-  "• UDP, TCP and TLS transports" with "• UDP and TCP transports" (as in `design/app-store/listing.md`).
+- **0.0.6: description.** Paste the description from `design/app-store/listing.md`: the TLS transport is gone
+  ("• UDP and TCP transports"), Do Not Disturb is new (keypad bullet, "do not disturb" in the status list).
+  Review notes: the new Do Not Disturb line; give the review extension a voicemail ("on busy" forwarding).
 
 ## Upload a build (every release)
 

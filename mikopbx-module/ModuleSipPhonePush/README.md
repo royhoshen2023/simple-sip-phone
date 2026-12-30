@@ -55,7 +55,8 @@ registration itself.
 The module also adds `GET /pbxcore/api/sipphone/extensions`, which the app's **Extensions** tab uses to list all
 extensions. It needs no API key. The caller signs in with HTTP Basic auth using its **own extension number and SIP
 password**, and disabled extensions are refused. Failed sign-ins are logged like web-interface failures, so
-fail2ban blocks brute-force attempts. Each entry returns `number`, `name` and `status` (Available, Unavailable or Disabled).
+fail2ban blocks brute-force attempts. Each entry returns `number`, `name`, `status` (Available, Unavailable or Disabled)
+and `dnd` (Do Not Disturb on, v1.9.0).
 
 ## Call recordings for the app (v1.7.0)
 
@@ -73,6 +74,23 @@ With **Let app users play recordings of their own calls** turned on (module sett
   other id answers 404.
 
 Call recording must be on in MikoPBX (**General settings → Call recording**).
+
+## Do Not Disturb (v1.9.0)
+
+The moon button on the app's **Keypad** (SipPhone 0.0.6 and later) turns Do Not Disturb on or off for the signed-in
+extension. While it's on:
+
+- A call to the extension sends no push, so the iPhone stays quiet, and MikoPBX handles the call as if the extension
+  were busy: it applies the extension's **"on busy" call forwarding** (for example to voicemail or a mobile), or the
+  caller hears busy. A queue passes the extension over.
+- Desk phones' BLF and the app show the extension as busy ("Do not disturb" in the app's Extensions tab).
+- It also works for an extension whose app isn't registered, and it applies to all calls to the extension, not only
+  to the iPhone (a desk phone on the same extension doesn't ring either).
+
+The app uses `GET /pbxcore/api/sipphone/dnd` (answers `dnd: true/false`) and `POST` to the same path with
+`{"on": true}` or `{"on": false}`, signed in like the extension list. The state is kept in Asterisk's database
+(`SipPhoneDND/<extension>`), so it survives restarts and module updates; while the module is turned off it has no
+effect. `diagnose.php <extension>` shows it. To turn it off from the PBX: `asterisk -rx 'database del SipPhoneDND 201'`.
 
 ## Requirements
 

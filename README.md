@@ -79,7 +79,7 @@ any MikoPBX with the module on to Apple. It's the module's default (1.5.0 and la
 ## Extensions tab (live status)
 
 The **Extensions** tab lists **every extension on the PBX** with its status: **free, ringing, on a call, on hold,
-offline or disabled**. Tap the phone button to call one, pull down to reload, or search by number or name.
+do not disturb, offline or disabled**. Tap the phone button to call one, pull down to reload, or search by number or name.
 
 - **The list** comes from the MikoPBX push module (`GET /pbxcore/api/sipphone/extensions`). The app signs in
   with its own extension number and SIP password, so no API key is needed. It reloads when the tab opens and every 5 minutes.
@@ -87,6 +87,8 @@ offline or disabled**. Tap the phone button to call one, pull down to reload, or
   the PBX pushes changes immediately.
 - **iPhones with SipPhone** show as free while a push can wake them (module 1.8.0 or later), also when their
   registration has run out.
+- **Do not disturb** (purple) is shown for extensions that turned it on in the app (module 1.9.0 or later): the list
+  says so, and live presence shows them busy.
 - The app finds the PBX web interface by itself on the SIP server's host: it tries `https://<SIP host>` (port 443),
   then `https://<SIP host>:4443`, and remembers the one that works. The web interface must be on one of these
   ports. Self-signed certificates are accepted for that host only.
@@ -103,6 +105,17 @@ recordings of their own calls** turned on in its settings (off by default), and 
 - Tapping one downloads it from `GET /pbxcore/api/sipphone/recordings/play?id=…` as MP3 (the module converts
   MikoPBX's WebM/Opus recordings, which iOS can't play), then plays it. A 5-minute call is about 1.2 MB.
   Downloaded recordings stay in the app's cache until iOS clears it or the user signs out.
+
+## Do Not Disturb
+
+The **moon button** at the top of the Keypad turns Do Not Disturb on or off for the signed-in extension; while it's
+on, the Keypad's status reads **Do Not Disturb** in purple. Needs the Simple Sip Phone module 1.9.0 or later
+(without it the button is hidden). The state lives on the PBX (`GET`/`POST /pbxcore/api/sipphone/dnd`), so it holds
+while the app is closed, and the app reloads it when it opens or registers.
+
+While it's on, the PBX sends no push and treats calls to the extension as busy: they go to the extension's **"on
+busy" call forwarding** in MikoPBX (for example voicemail), or the caller hears busy; queues pass it over. Desk
+phones' BLF shows the extension busy, and colleagues' apps show "Do not disturb". Details: the module's README.
 
 ## CarPlay and Siri
 
@@ -138,6 +151,7 @@ See [DEPLOY.md](DEPLOY.md) for TestFlight and App Store. The app icon's source i
 - `SIP/ExtensionDirectory.swift`: downloads the extension list from MikoPBX
 - `SIP/PresenceManager.swift`, `Views/ExtensionsView.swift`: the Extensions tab (list plus SIP presence subscriptions)
 - `SIP/Recordings.swift`, `Views/RecordingsView.swift`: the Recordings tab (list, download and player)
+- `SIP/DoNotDisturb.swift`: Do Not Disturb (the Keypad's moon button), kept on the PBX by the module
 - `SIP/PushKitManager.swift`: receives VoIP pushes and hands them to CallKit
 - `SIP/CallIntentHandler.swift`: Siri calling and redial from the Phone app's Recents
 - `Resources/en.lproj/AppIntentVocabulary.plist`: Siri's example phrases (required for upload)

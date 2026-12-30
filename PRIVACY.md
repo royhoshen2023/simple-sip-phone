@@ -1,6 +1,6 @@
 # Privacy Policy: Simple Sip Phone
 
-_Effective 29 December 2026_
+_Effective 30 December 2026_
 
 Simple Sip Phone is a phone app for your own office phone system (PBX). It is built so that
 **the developer never receives your calls, contacts or account details**: there is no account
@@ -30,7 +30,8 @@ The app only connects to the PBX you enter, plus Apple's services described belo
 - Your extension number and password, to sign in (SIP registration, and HTTPS sign-in to fetch
   the extension list and the recordings of your calls).
 - Your calls: the audio, the numbers you call and the numbers that call you.
-- Requests for other extensions' status (busy, free and so on).
+- Requests for other extensions' status (busy, free and so on), and your Do Not Disturb setting
+  when you change it (the PBX keeps it and shows it to colleagues as busy).
 - Your iPhone's **push token**, so the PBX can wake the app for incoming calls.
 
 Whoever runs the PBX may keep logs or recordings of calls under their own policies.

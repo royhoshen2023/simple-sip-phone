@@ -5,6 +5,7 @@ struct DirectoryEntry: Decodable {
     let number: String
     let name: String
     let status: String   // Available / Unavailable / Disabled / Unknown
+    let dnd: Bool?       // Do Not Disturb on (module 1.9.0+)
 }
 
 enum DirectoryError: LocalizedError {
@@ -129,6 +130,17 @@ final class ExtensionDirectoryClient: NSObject, URLSessionDelegate {
     func get(_ path: String, query: [URLQueryItem] = [], settings: AccountSettings) async throws -> (Data, Int) {
         var request = try await moduleRequest(path, query: query, settings: settings, timeout: 15)
         request.setValue("application/json", forHTTPHeaderField: "Accept")
+        let (data, response) = try await session.data(for: request)
+        return (data, (response as? HTTPURLResponse)?.statusCode ?? 0)
+    }
+
+    /// POST /pbxcore/api/sipphone/<path> with a JSON body: the answer's body and the HTTP status.
+    func post(_ path: String, json: [String: Any], settings: AccountSettings) async throws -> (Data, Int) {
+        var request = try await moduleRequest(path, query: [], settings: settings, timeout: 15)
+        request.httpMethod = "POST"
+        request.setValue("application/json", forHTTPHeaderField: "Accept")
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.httpBody = try JSONSerialization.data(withJSONObject: json)
         let (data, response) = try await session.data(for: request)
         return (data, (response as? HTTPURLResponse)?.statusCode ?? 0)
     }

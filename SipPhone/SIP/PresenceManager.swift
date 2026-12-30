@@ -7,11 +7,22 @@ struct WatchedExtension: Codable, Identifiable, Hashable {
     var number: String
     var name: String
     var pbxStatus: String?   // status in the PBX's list: Available / Unavailable / Disabled / Unknown
+    var dnd: Bool? = nil     // Do Not Disturb on, from the PBX's list (module 1.9.0+)
     var id: String { number }
 }
 
 extension WatchedExtension {
     var isDisabled: Bool { pbxStatus == "Disabled" }
+
+    /// On Do Not Disturb: the PBX's list says so and the live status agrees (the PBX shows it as busy).
+    /// Live "free" wins: Do Not Disturb was turned off since the list was loaded.
+    func isDoNotDisturb(live: ExtensionPresence?) -> Bool {
+        guard dnd == true else { return false }
+        switch live {
+        case nil, .waiting?, .onCall?: return true
+        default: return false
+        }
+    }
 
     /// Live SIP presence when we have it, otherwise the status from the PBX's list.
     func shownState(live: ExtensionPresence?) -> ExtensionPresence? {
@@ -26,6 +37,7 @@ extension WatchedExtension {
     /// The status line shown for the extension on the phone and in CarPlay.
     func statusText(live: ExtensionPresence?) -> String {
         if isDisabled { return "Disabled" }
+        if isDoNotDisturb(live: live) { return "Do not disturb" }
         switch shownState(live: live) {
         case nil, .waiting?: return "Checking…"
         case .available?: return "Free"
@@ -143,13 +155,21 @@ final class PresenceManager: ObservableObject {
 
     private func applyDirectory(_ entries: [DirectoryEntry]) {
         let list = entries.prefix(Self.maxWatched).map {
-            WatchedExtension(number: $0.number, name: $0.name, pbxStatus: $0.status)
+            WatchedExtension(number: $0.number, name: $0.name, pbxStatus: $0.status, dnd: $0.dnd)
         }
         let numbers = Set(list.map(\.number))
         watched.map(\.number).filter { !numbers.contains($0) }.forEach(unsubscribe)
         setWatched(Array(list))
         subscribeAll()
         CallIntentHandler.updateVocabulary(names: list.map(\.name))
+    }
+
+    /// The app changed this account's Do Not Disturb: show it in the list now, not at the next reload.
+    func setDoNotDisturb(_ on: Bool, for number: String) {
+        guard let index = watched.firstIndex(where: { $0.number == number }), watched[index].dnd != on else { return }
+        var list = watched
+        list[index].dnd = on
+        setWatched(list)
     }
 
     private func setWatched(_ list: [WatchedExtension]) {

@@ -41,7 +41,7 @@ IN THE CAR AND HANDS-FREE
 
 SEE WHO'S AVAILABLE
 • The Extensions tab lists every extension on your PBX automatically
-• Live status for each one: free, ringing, on a call, on hold or offline
+• Live status for each one: free, ringing, on a call, on hold, do not disturb or offline
 • Search by number or name, and tap to call
 
 A FAMILIAR KEYPAD
@@ -49,6 +49,7 @@ A FAMILIAR KEYPAD
 • Type an extension's number to see its name and live status before you call
 • Send tones during a call, for example to open a door station or use voice menus
 • Mute and speaker controls
+• Do Not Disturb: tap the moon at the top of the keypad, and calls go to your voicemail or call forwarding instead, until you turn it off (needs the free Simple Sip Phone module 1.9 or later)
 
 LISTEN TO YOUR CALLS
 • The Recordings tab plays your PBX's recordings of the calls you made or answered
@@ -134,6 +135,7 @@ THINGS TO TRY
 - Outgoing call: on the Keypad, dial [ECHO EXTENSION] (echo test: you hear your own voice) or [IVR EXTENSION] (a voice menu; press digits to test in-call tones). Hang up with the red button.
 - Incoming call: please contact us at [PHONE/EMAIL] during review and we will call your test extension so you can see it ring on the iOS call screen (also with the app closed or the iPhone locked).
 - Recents tab: shows the calls you made and received. If you leave our call unanswered, you also see a missed-call notification and a badge on the app icon.
+- Do Not Disturb: tap the moon button at the top of the Keypad. The status turns purple and reads "Do Not Disturb", and the test PBX sends calls to the test extension straight to voicemail instead of ringing the iPhone. Tap the moon again to turn it off.
 - Recordings tab: lists the PBX's recordings of the calls the test extension made or answered (we made a few test calls before submitting). Tap one to play it; drag the slider to skip. Recordings come only from the user's own PBX, and only for the signed-in extension's own calls.
 
 CARPLAY

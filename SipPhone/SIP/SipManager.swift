@@ -174,6 +174,7 @@ final class SipManager: ObservableObject {
             RecordingPlayer.shared.stop()
             RecordingsStore.shared.clear()
             RecordingPlayer.clearCache()
+            Task { @MainActor in DoNotDisturb.shared.forget() }
         }
     }
 
@@ -234,6 +235,9 @@ final class SipManager: ObservableObject {
         guard started, core.defaultAccount != nil else { return }
         appLog("SipPhone: app became active, renewing the registration")
         core.refreshRegisters()
+        // Do Not Disturb may have been changed elsewhere (another device, the PBX).
+        let account = settings
+        Task { @MainActor in await DoNotDisturb.shared.refresh(account) }
     }
 
     /// A VoIP push arrived: register right away so the PBX sees the app is awake and dials it.

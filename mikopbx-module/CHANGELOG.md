@@ -3,6 +3,17 @@
 Download a version from the [Releases page](https://github.com/royhoshen2023/sip-client-ios/releases/latest).
 Install it in MikoPBX under **Modules → Install from file**, then enable it. An update keeps its settings.
 
+## 1.9.0
+
+- **Do Not Disturb.** SipPhone 0.0.6 has a moon button on the Keypad that turns Do Not Disturb on and off
+  for the extension. While it's on, a call to the extension sends no push and is handled as if the
+  extension were busy: MikoPBX applies its "on busy" call forwarding (for example to voicemail), or the
+  caller hears busy, and queues pass it over. Desk phones' BLF and the app show it as busy ("Do not
+  disturb" in the app). It's kept in Asterisk's database (`SipPhoneDND`), so it survives restarts and
+  module updates. `diagnose.php <extension>` shows whether it's on.
+- New API for the app: `GET` / `POST /pbxcore/api/sipphone/dnd`, with the extension's own SIP login. The
+  extension list (`/extensions`) now says which extensions have Do Not Disturb on.
+
 ## 1.8.2
 
 - **Free status survives a module update.** Updating the module could leave the iPhones shown as free

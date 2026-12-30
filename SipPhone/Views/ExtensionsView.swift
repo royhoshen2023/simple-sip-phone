@@ -138,6 +138,7 @@ extension WatchedExtension {
     /// The status dot's colour, on the Extensions tab and the Keypad.
     func statusColor(live: ExtensionPresence?) -> Color {
         if isDisabled { return .gray.opacity(0.4) }
+        if isDoNotDisturb(live: live) { return .purple }
         switch shownState(live: live) {
         case .available?: return .green
         case .ringing?: return .orange

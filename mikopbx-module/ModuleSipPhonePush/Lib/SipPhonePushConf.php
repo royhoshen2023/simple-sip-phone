@@ -70,18 +70,27 @@ class SipPhonePushConf extends ConfigClass
         $state = '${DEVICE_STATE(PJSIP/${EXTEN})}';
         return '[' . self::CONTEXT . ']' . PHP_EOL
             . 'exten => _X!,1,NoOp(SipPhone push for ${EXTEN})' . PHP_EOL . "\t"
+            // Do Not Disturb (switched in the app, see DoNotDisturb): no push, and the call is handled
+            // as busy by MikoPBX's next step ("on busy" forwarding, or busy for the caller).
+            . 'same => n,GotoIf(${DB_EXISTS(' . DoNotDisturb::FAMILY . '/${EXTEN})}?dnd)' . PHP_EOL . "\t"
             // Already on a call or ringing: the app is awake, no push needed.
             . 'same => n,ExecIf($["' . $state . '" == "INUSE" || "' . $state . '" == "BUSY" || "'
             . $state . '" == "RINGING" || "' . $state . '" == "RINGINUSE" || "' . $state . '" == "ONHOLD"]?Return())'
             . PHP_EOL . "\t"
             . 'same => n,AGI(sipphone_push.php,${EXTEN})' . PHP_EOL . "\t"
+            . 'same => n,Return()' . PHP_EOL . "\t"
+            . 'same => n(dnd),NoOp(${EXTEN} is on Do Not Disturb)' . PHP_EOL . "\t"
+            // A queue calling its member: just fail that leg, the queue tries the others.
+            . 'same => n,ExecIf($["${QUEUE_SRC_CHAN}x" != "x"]?Hangup(17))' . PHP_EOL . "\t"
+            . 'same => n,Set(IS_BUSY=1)' . PHP_EOL . "\t"
             . 'same => n,Return()' . PHP_EOL . PHP_EOL;
     }
 
     /**
      * The app's API: /pbxcore/api/sipphone/extensions for the Extensions tab, /recordings and
-     * /recordings/play for the Recordings tab. Marked "no auth" for MikoPBX's API keys: the
-     * controllers check the extension's own SIP credentials instead.
+     * /recordings/play for the Recordings tab, /dnd for Do Not Disturb (GET to read, POST to change).
+     * Marked "no auth" for MikoPBX's API keys: the controllers check the extension's own SIP
+     * credentials instead.
      */
     public function getPBXCoreRESTAdditionalRoutes(): array
     {
@@ -90,6 +99,8 @@ class SipPhonePushConf extends ConfigClass
             [ExtensionsApiController::class, 'listAction', $prefix, 'get', '/extensions', true],
             [RecordingsApiController::class, 'listAction', $prefix, 'get', '/recordings', true],
             [RecordingsApiController::class, 'playAction', $prefix, 'get', '/recordings/play', true],
+            [DndApiController::class, 'getAction', $prefix, 'get', '/dnd', true],
+            [DndApiController::class, 'setAction', $prefix, 'post', '/dnd', true],
         ];
     }
 

@@ -79,6 +79,7 @@ struct DialerView: View {
     @EnvironmentObject var sip: SipManager
     @ObservedObject private var history = CallHistory.shared
     @ObservedObject private var presence = PresenceManager.shared
+    @ObservedObject private var dnd = DoNotDisturb.shared
     @State private var number = ""
 
     var body: some View {
@@ -86,15 +87,25 @@ struct DialerView: View {
             // Registration state and the last call's problem, small at the top.
             VStack(spacing: 4) {
                 HStack(spacing: 6) {
-                    Circle().fill(sip.isRegistered ? .green : .gray).frame(width: 7, height: 7)
-                    Text(sip.registrationText)
+                    Circle().fill(dnd.isOn ? Color.purple : sip.isRegistered ? Color.green : Color.gray).frame(width: 7, height: 7)
+                    Text(statusText)
+                        .foregroundStyle(dnd.isOn ? AnyShapeStyle(.purple) : AnyShapeStyle(.secondary))
+                    if dnd.isSupported { dndButton }
                 }
                 .font(.caption).foregroundStyle(.secondary)
+                if let error = dnd.error {
+                    Text(error).font(.caption).foregroundStyle(.red).multilineTextAlignment(.center)
+                        .padding(.horizontal, 24)
+                }
                 if let error = sip.lastCallError {
                     Text("Last call failed: \(error)").font(.caption).foregroundStyle(.red)
                 }
             }
             .padding(.top, 8)
+            // On appear and whenever the registration or the account changes.
+            .task(id: "\(sip.settings.username)@\(sip.settings.domain)|\(sip.isRegistered)") {
+                await dnd.refresh(sip.settings)
+            }
 
             Spacer(minLength: 12)
 
@@ -149,6 +160,36 @@ struct DialerView: View {
             .padding(.bottom, 24)
         }
         .frame(maxWidth: .infinity)
+    }
+
+    /// "Registered", or "Do Not Disturb" while it's on (with the registration problem, if there is one).
+    private var statusText: String {
+        guard dnd.isOn else { return sip.registrationText }
+        return sip.isRegistered ? "Do Not Disturb" : "\(sip.registrationText) · Do Not Disturb"
+    }
+
+    /// Turns Do Not Disturb on or off on the PBX: calls then go to the extension's "on busy" forwarding.
+    private var dndButton: some View {
+        Button {
+            Task { await dnd.setOn(!dnd.isOn, settings: sip.settings) }
+        } label: {
+            Group {
+                if dnd.isSaving {
+                    ProgressView().controlSize(.mini)
+                } else {
+                    Image(systemName: dnd.isOn ? "moon.fill" : "moon")
+                        .font(.system(size: 15))
+                        .foregroundStyle(dnd.isOn ? AnyShapeStyle(.purple) : AnyShapeStyle(.secondary))
+                }
+            }
+            .frame(width: 36, height: 28)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .disabled(dnd.isSaving)
+        .accessibilityLabel("Do Not Disturb")
+        .accessibilityValue(dnd.isOn ? "On" : "Off")
+        .accessibilityHint("Calls go to your forwarding when busy, or the caller hears busy")
     }
 
     /// The PBX extension the typed number belongs to, with its live status, as on the Extensions tab.

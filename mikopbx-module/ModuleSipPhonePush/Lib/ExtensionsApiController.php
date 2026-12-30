@@ -34,6 +34,7 @@ class ExtensionsApiController extends Controller
         }
         $statuses = self::currentStatuses();
         $wakeable = WakeState::wakeable();
+        $dnd = DoNotDisturb::all();
 
         $list = [];
         $extensions = Extensions::find([
@@ -47,6 +48,7 @@ class ExtensionsApiController extends Controller
                 'number' => $number,
                 'name'   => (string)$extension->callerid,
                 'status' => isset($disabled[$number]) ? 'Disabled' : self::shownStatus($statuses[$number] ?? 'Unknown', isset($wakeable[$number])),
+                'dnd'    => isset($dnd[$number]),
             ];
         }
         usort($list, static fn($a, $b) => strnatcmp($a['number'], $b['number']));

@@ -124,7 +124,8 @@ final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegat
                 let state = live ? presence.presence[ext.number] : nil
                 let item = CPListItem(text: ext.name.isEmpty ? ext.number : "\(ext.name) (\(ext.number))",
                                       detailText: ext.statusText(live: state),
-                                      image: Self.dot(Self.color(for: ext.shownState(live: state))))
+                                      image: Self.dot(ext.isDoNotDisturb(live: state)
+                                                     ? .systemPurple : Self.color(for: ext.shownState(live: state))))
                 item.handler = { [weak self] _, completion in
                     self?.call(ext.number)
                     completion()

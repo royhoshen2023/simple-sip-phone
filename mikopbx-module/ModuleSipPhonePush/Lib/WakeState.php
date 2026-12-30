@@ -18,7 +18,8 @@ use MikoPBX\Core\System\Util;
  * reads PJSIP/<ext>, not the hint, so dialing is unchanged.
  *
  * A push the phone didn't answer (switched off, no network) shows it unavailable again until it
- * registers. A Custom state set by something else (another module) is left alone.
+ * registers. Do Not Disturb (see DoNotDisturb) shows the extension as busy, whether or not it uses
+ * the app. A Custom state set by something else (another module) is left alone.
  */
 final class WakeState
 {
@@ -45,6 +46,7 @@ final class WakeState
     public static function refresh(array $extensions, bool $canWake = true): void
     {
         $withApp = $canWake ? array_flip(PushSender::extensionsWithTokens()) : [];
+        $dnd = DoNotDisturb::all();
         $db = self::dbEntries();
         $states = self::customStates();
         foreach ($extensions as $extension) {
@@ -58,12 +60,18 @@ final class WakeState
                 self::cli('database del ' . self::FAMILY . ' ' . self::FAILED . "/{$extension}");
                 $failed = null;
             }
-            $want = !isset($withApp[$extension]) ? 'UNKNOWN' : ($failed === null ? 'NOT_INUSE' : 'UNAVAILABLE');
+            $want = match (true) {
+                isset($dnd[$extension])       => 'BUSY',
+                !isset($withApp[$extension])  => 'UNKNOWN',
+                $failed === null              => 'NOT_INUSE',
+                default                       => 'UNAVAILABLE',
+            };
             $current = $states[$extension] ?? 'UNKNOWN';
             $ours = $db[self::OURS . "/{$extension}"] ?? null;
-            if ($ours === null && $want !== 'UNKNOWN' && $current === $want) {
+            if ($ours === null && ($want === 'NOT_INUSE' || $want === 'UNAVAILABLE') && $current === $want) {
                 // Already what this module sets, but its note is gone (an update can lose it): take the
                 // state back, so failed wakes, the API's free status and turning the module off work again.
+                // Not BUSY: another module may show its own Do Not Disturb that way.
                 self::cli('database put ' . self::FAMILY . ' ' . self::OURS . "/{$extension} {$want}");
                 continue;
             }
@@ -75,6 +83,7 @@ final class WakeState
                 ? 'database del ' . self::FAMILY . ' ' . self::OURS . "/{$extension}"
                 : 'database put ' . self::FAMILY . ' ' . self::OURS . "/{$extension} {$want}");
             SystemMessages::sysLogMsg(PushSender::LOG_TAG, "Extension {$extension} shown as " . match ($want) {
+                'BUSY'        => 'busy: Do Not Disturb is on',
                 'NOT_INUSE'   => 'free: its iPhone app can be woken by a push',
                 'UNAVAILABLE' => 'unavailable: its iPhone didn\'t answer the last push',
                 default       => 'by its registration only again',
@@ -116,9 +125,12 @@ final class WakeState
         $db = self::dbEntries();
         $state = self::customStates()[$extension] ?? 'UNKNOWN';
         $text = "Custom:{$extension} = {$state}";
-        if (isset($db[self::FAILED . "/{$extension}"])) {
+        $ours = $db[self::OURS . "/{$extension}"] ?? null;
+        if ($ours === 'BUSY') {
+            $text .= ' (Do Not Disturb: shown as busy, calls go to its "on busy" forwarding)';
+        } elseif (isset($db[self::FAILED . "/{$extension}"])) {
             $text .= " (the iPhone didn't answer the last push; free again once it registers)";
-        } elseif (($db[self::OURS . "/{$extension}"] ?? null) === 'NOT_INUSE') {
+        } elseif ($ours === 'NOT_INUSE') {
             $text .= ' (set by this module: shown as free, a push wakes the app)';
         }
         return $text;
