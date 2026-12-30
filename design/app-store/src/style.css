@@ -14,7 +14,8 @@ body{width:var(--W);height:var(--H);overflow:hidden;font-family:-apple-system,"S
 .dot{display:inline-block;width:8px;height:8px;border-radius:50%}
 .dot.big{width:12px;height:12px;flex:none}
 .number{text-align:center;font-size:42px;margin-top:70px;height:60px}
-.keys{display:grid;grid-template-columns:repeat(3,80px);gap:16px 26px;justify-content:center;margin-top:40px}
+.match{display:flex;justify-content:center;align-items:center;gap:6px;font-size:15px;color:#8E8E93;height:22px;margin-top:-4px}
+.keys{display:grid;grid-template-columns:repeat(3,80px);gap:16px 26px;justify-content:center;margin-top:22px}
 .key{width:80px;height:80px;border-radius:50%;background:#2C2C2E;display:flex;flex-direction:column;align-items:center;justify-content:center}
 .key b{font-weight:400;font-size:36px;line-height:38px}.key b.star{font-size:40px;line-height:30px;padding-top:12px}
 .key i{font-style:normal;font-weight:700;font-size:10px;letter-spacing:2px;margin-top:-1px}
@@ -22,9 +23,9 @@ body{width:var(--W);height:var(--H);overflow:hidden;font-family:-apple-system,"S
 .ksp{width:80px;height:80px;display:flex;align-items:center;justify-content:center}
 .call{width:80px;height:80px;border-radius:50%;background:#1F8C3D;display:flex;align-items:center;justify-content:center}
 .tabbar{position:absolute;left:16px;right:16px;bottom:26px;height:64px;border-radius:32px;background:rgba(40,40,44,.92);display:flex;justify-content:space-around;align-items:center;padding:0 6px;box-shadow:0 0 0 .5px rgba(255,255,255,.15)}
-.tab{position:relative;display:flex;flex-direction:column;align-items:center;gap:3px;font-size:10px;font-weight:600;width:84px;height:54px;justify-content:center;border-radius:27px}
+.tab{position:relative;display:flex;flex-direction:column;align-items:center;gap:3px;font-size:10px;font-weight:600;width:68px;height:54px;justify-content:center;border-radius:27px}
 .tab.on{background:rgba(255,255,255,.1)}
-.badge{position:absolute;top:2px;left:48px;background:#FF3B30;color:#fff;font-size:11px;font-weight:700;min-width:18px;height:18px;border-radius:9px;display:flex;align-items:center;justify-content:center}
+.badge{position:absolute;top:2px;left:40px;background:#FF3B30;color:#fff;font-size:11px;font-weight:700;min-width:18px;height:18px;border-radius:9px;display:flex;align-items:center;justify-content:center}
 .title{font-size:34px;font-weight:700;padding:6px 20px 8px}
 .searchf{margin:0 16px 14px;height:36px;border-radius:10px;background:#1C1C1E;color:#8E8E93;display:flex;align-items:center;gap:6px;padding:0 10px;font-size:17px}
 .sechead{color:#8E8E93;font-size:13px;padding:6px 36px}
@@ -55,3 +56,13 @@ body{width:var(--W);height:var(--H);overflow:hidden;font-family:-apple-system,"S
 .incbtns{position:absolute;left:0;right:0;bottom:110px;display:flex;justify-content:space-around;padding:0 40px}
 .incbtns>div{display:flex;flex-direction:column;align-items:center;gap:10px;font-size:15px}
 .rb{width:78px;height:78px;border-radius:50%;display:flex;align-items:center;justify-content:center}
+.pc{width:30px;display:flex}
+.rtext small.ln{display:flex;align-items:center;gap:4px}
+.rwhen{display:flex;flex-direction:column;align-items:flex-end;gap:3px;color:#8E8E93}.rwhen small{font-size:12px;font-variant-numeric:tabular-nums}
+.player{position:absolute;left:0;right:0;bottom:96px;padding:10px 20px 12px;background:rgba(28,28,30,.96);border-top:.5px solid #38383A}
+.ptop{display:flex;justify-content:space-between;align-items:center;font-size:15px}
+.pbot{display:flex;align-items:center;gap:10px;margin-top:8px;font-size:12px;font-variant-numeric:tabular-nums}
+.pbot svg{margin-right:4px}
+.track{flex:1;height:4px;border-radius:2px;background:#48484A;position:relative}
+.track .fill{position:absolute;left:0;top:0;bottom:0;width:33%;border-radius:2px;background:#0A84FF}
+.track .knob{position:absolute;left:33%;top:50%;width:22px;height:22px;margin:-11px 0 0 -11px;border-radius:50%;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.4)}

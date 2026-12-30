@@ -12,6 +12,11 @@ def icon(name, color="currentColor", size=24):
      "out": f'<path d="M6 18L17 7M9 7h8v8" stroke="{color}" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>',
      "del": f'<path d="M8 5h12a2 2 0 012 2v10a2 2 0 01-2 2H8l-6-7z" fill="{color}"/><path d="M11 9l6 6M17 9l-6 6" stroke="#000" stroke-width="2" stroke-linecap="round"/>',
      "search": f'<circle cx="10.5" cy="10.5" r="6" stroke="{color}" stroke-width="2.2" fill="none"/><path d="M15 15l5 5" stroke="{color}" stroke-width="2.2" stroke-linecap="round"/>',
+     "wave": "".join(f'<rect x="{x}" y="{12-h/2}" width="2.2" height="{h}" rx="1.1" fill="{color}"/>' for x,h in ((1.4,6),(5.3,12),(9.2,18),(13.1,10),(17,15),(20.9,7))),
+     "play": f'<circle cx="12" cy="12" r="11" fill="{color}"/><path d="M9.5 7.3v9.4l7.6-4.7z" fill="#000"/>',
+     "pausec": f'<circle cx="12" cy="12" r="11" fill="{color}"/><rect x="8.4" y="7.4" width="2.6" height="9.2" rx=".8" fill="#000"/><rect x="13" y="7.4" width="2.6" height="9.2" rx=".8" fill="#000"/>',
+     "pause": f'<rect x="6" y="4" width="4.2" height="16" rx="1.2" fill="{color}"/><rect x="13.8" y="4" width="4.2" height="16" rx="1.2" fill="{color}"/>',
+     "xc": f'<circle cx="12" cy="12" r="10" fill="{color}"/><path d="M8.5 8.5l7 7M15.5 8.5l-7 7" stroke="#1c1c1e" stroke-width="2.2" stroke-linecap="round"/>',
      "mic": f'<rect x="9" y="3" width="6" height="11" rx="3" fill="{color}"/><path d="M6 11a6 6 0 0012 0M12 17v4" stroke="{color}" stroke-width="2" fill="none" stroke-linecap="round"/>',
     }
     return f'<svg width="{size}" height="{size}" viewBox="0 0 24 24">{paths[name]}</svg>'
@@ -22,7 +27,7 @@ STATUS = f'''<div class="status"><span>9:41</span><span class="sicons">
 <svg width="27" height="13" viewBox="0 0 27 13"><rect x=".5" y=".5" width="23" height="12" rx="3.5" stroke="#fff" opacity=".4" fill="none"/><rect x="2" y="2" width="20" height="9" rx="2" fill="#fff"/><rect x="24.5" y="4.5" width="1.6" height="4" rx=".8" fill="#fff" opacity=".4"/></svg></span></div>'''
 
 def tabbar(sel):
-    items=[("keypad","Keypad"),("clock","Recents"),("people","Extensions"),("person","Account")]
+    items=[("keypad","Keypad"),("clock","Recents"),("people","Extensions"),("wave","Recordings"),("person","Account")]
     out='<div class="tabbar">'
     for i,(ic,label) in enumerate(items):
         on = i==sel
@@ -36,7 +41,8 @@ def keypad():
     grid=''.join(f'<div class="key"><b{" class=star" if d=="*" else ""}>{d}</b>{f"<i>{l}</i>" if l else ""}</div>' for d,l in keys)
     return f'''{STATUS}
 <div class="reg"><span class="dot" style="background:{GREEN}"></span>Registered</div>
-<div class="number">204</div>
+<div class="number">201</div>
+<div class="match"><span class="dot" style="background:{GREEN}"></span>Front Desk · Free</div>
 <div class="keys">{grid}</div>
 <div class="callrow"><div class="ksp"></div><div class="call">{icon("phone","#fff",34)}</div><div class="ksp delk">{icon("del","#8E8E93",28)}</div></div>
 {tabbar(0)}'''
@@ -65,9 +71,19 @@ def account():
     return f'''{STATUS}<div class="title">Account</div>
 <div class="fhead">STATUS</div><div class="form"><div class="frow"><span class="dot" style="background:{GREEN}"></span>&nbsp;Registered</div></div>
 <div class="fhead">SIP ACCOUNT</div><div class="form">
-{f("","204")}{f("","••••••••••")}{f("","pbx.example.com")}{f("","Warehouse")}{f("PBX web address (optional)","",True)}
+{f("","204")}{f("","••••••••••")}{f("","pbx.example.com")}
 <div class="frow between"><span>Transport</span><span class="ph">UDP ›</span></div></div>
 <div class="form" style="margin-top:28px"><div class="frow blue">Save &amp; register</div><div class="frow red">Unregister</div></div>
+{tabbar(4)}'''
+
+def recordings():
+    rows=[("Front Desk","201","out","10:15","3:12"),("Support","203","in","09:58","0:47"),("Manager","206","out","Yesterday 16:20","12:05"),
+          ("Accounting","205","in","Yesterday 11:02","1:26"),("Meeting Room","208","in","Fri 14:31","5:40"),("Front Desk","201","in","Thu 09:12","2:03"),
+          ("Sales","202","out","Thu 08:47","4:18"),("Workshop","209","in","Wed 15:36","0:52"),("Door Station","210","in","Tue 17:05","0:31")]
+    r=''.join(f'''<div class="row"><span class="pc">{icon("pausec" if i==0 else "play","#0A84FF",30)}</span><div class="rtext"><div><b>{nm}</b></div><small class="ln">{icon(d,GRAY,12)} {n}</small></div><div class="rwhen"><small>{w}</small><small>{du}</small></div></div>''' for i,(nm,n,d,w,du) in enumerate(rows))
+    return f'''{STATUS}<div class="title">Recordings</div><div class="list plain">{r}</div>
+<div class="player"><div class="ptop"><b>Front Desk</b>{icon("xc","#636366",20)}</div>
+<div class="pbot">{icon("pause","#0A84FF",20)}<span>1:04</span><div class="track"><div class="fill"></div><div class="knob"></div></div><span>-2:08</span></div></div>
 {tabbar(3)}'''
 
 def incoming():
@@ -78,9 +94,10 @@ def incoming():
 
 SCREENS=[("1-incoming","Answer PBX calls<br>from the Lock Screen",incoming),
          ("2-extensions","See who's free,<br>ringing or on a call",extensions),
-         ("3-keypad","A familiar keypad<br>for every extension",keypad),
-         ("4-recents","Never miss<br>a call",recents),
-         ("5-account","Connect to MikoPBX<br>in a minute",account)]
+         ("3-recordings","Listen back to<br>your calls",recordings),
+         ("4-keypad","A familiar keypad<br>for every extension",keypad),
+         ("5-recents","Never miss<br>a call",recents),
+         ("6-account","Connect to MikoPBX<br>in a minute",account)]
 
 CSS = open('style.css').read()
 # (CSS width, CSS height, folder tag); rendered at 3x.
