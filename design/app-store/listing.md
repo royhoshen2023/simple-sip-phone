@@ -62,7 +62,7 @@ NEVER MISS A CALL
 
 SIMPLE SETUP
 • Enter your extension, password and PBX address, and you're registered
-• UDP, TCP and TLS transports
+• UDP and TCP transports
 • Built for MikoPBX, and works with other standard SIP PBXs for calling
 
 PRIVATE BY DESIGN

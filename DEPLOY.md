@@ -33,14 +33,8 @@ Check this list when preparing each new version; remove an item once it's done.
 - **0.0.6: new App Store screenshots.** On the 0.0.6 version page, delete the old screenshots and upload
   1 to 6 from `design/app-store/screenshots/6.9-inch` (and a 6.3-inch folder if that slot is used). They add
   the Recordings tab (3rd) and match the app's 5 tabs, keypad and Account form. 0.0.5 shipped with the old set.
-- **0.0.6 or 0.0.7: SIP over TLS.** Registering with transport TLS fails with "io error": the TLS
-  connection fails before the PBX answers. Most likely cause: MikoPBX's default self-signed
-  certificate (and an IP address never matches a certificate's name). SipPhone trusts it for the
-  extension list (`ExtensionDirectory.swift`) but linphone doesn't for SIP. Planned fix: remember the
-  PBX's certificate on the first TLS connection and accept only that one afterwards (also when
-  connecting by IP); optionally turn on SRTP when TLS is used. PBX side to check first: TLS listening
-  on 5061 (`openssl s_client -connect <PBX>:5061`), no `:5060` in the Server field, TCP 5061 forwarded
-  for outside use, the extension's Transport protocol including TLS.
+- **0.0.6: description.** The app no longer offers TLS, so in the description replace
+  "• UDP, TCP and TLS transports" with "• UDP and TCP transports" (as in `design/app-store/listing.md`).
 
 ## Upload a build (every release)
 

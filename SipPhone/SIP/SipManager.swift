@@ -365,6 +365,6 @@ final class SipManager: ObservableObject {
 
 private extension SipTransport {
     var linphone: TransportType {
-        switch self { case .udp: return .Udp; case .tcp: return .Tcp; case .tls: return .Tls }
+        switch self { case .udp: return .Udp; case .tcp: return .Tcp }
     }
 }

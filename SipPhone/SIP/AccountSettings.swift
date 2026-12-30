@@ -1,8 +1,10 @@
 import Foundation
 import Security
 
+/// SIP over TLS isn't offered: MikoPBX's certificate is self-signed and it expects TLS phones as
+/// "<extension>-TLS" with SRTP, which the app doesn't do. An account saved with TLS loads as UDP.
 enum SipTransport: String, CaseIterable, Identifiable, Codable {
-    case udp = "UDP", tcp = "TCP", tls = "TLS"
+    case udp = "UDP", tcp = "TCP"
     var id: String { rawValue }
 }
 
@@ -51,6 +53,22 @@ struct AccountSettings: Codable, Equatable {
             UserDefaults.standard.set(data, forKey: Self.defaultsKey)
         }
         Keychain.write(password, for: Self.keychainAccount)
+    }
+}
+
+extension AccountSettings {
+    /// Written by hand so an account saved with a transport the app no longer offers (TLS, up to 0.0.5)
+    /// still loads: it comes back as UDP, without the TLS port 5061 if one was typed.
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        username = try c.decodeIfPresent(String.self, forKey: .username) ?? ""
+        domain = try c.decodeIfPresent(String.self, forKey: .domain) ?? ""
+        if let known = try? c.decode(SipTransport.self, forKey: .transport) {
+            transport = known
+        } else {
+            transport = .udp
+            if domain.hasSuffix(":5061") { domain.removeLast(5) }
+        }
     }
 }
 
