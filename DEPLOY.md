@@ -94,6 +94,16 @@ App Store users download ModuleSipPhonePush from the repository's Releases page,
 
 The workflow refuses a tag whose version differs from `module.json` or has no changelog section. It
 checks the PHP files, builds the zip with `build.sh` and publishes the release with the zip attached.
+It starts when the tag is created, so tagging a `[ci skip]` commit works too.
+
+If a tag was pushed but no release appeared (Actions shows no "Module release" run for it), delete
+the tag and push it again on the latest `main`:
+```bash
+git push origin :refs/tags/module-vX.Y.Z
+```
+```bash
+git tag -f module-vX.Y.Z && git push origin module-vX.Y.Z
+```
 
 ## Private distribution to a company
 

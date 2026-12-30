@@ -1,16 +1,20 @@
 # Builds ModuleSipPhonePush and publishes it as a GitHub release when a tag module-vX.Y.Z is
 # pushed. Release steps: DEPLOY.md, "Releasing the MikoPBX module".
+#
+# It runs on "create" (a new tag), not "push": GitHub skips push workflows when the tagged commit's
+# message has [ci skip], which most commits here do to keep Xcode Cloud from building. "create"
+# doesn't fire for a tag that is moved, so to redo a release, delete the tag and push it again.
 name: Module release
 
 on:
-  push:
-    tags: ["module-v*"]
+  create:
 
 permissions:
   contents: write
 
 jobs:
   release:
+    if: github.ref_type == 'tag' && startsWith(github.ref_name, 'module-v')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
