@@ -25,6 +25,10 @@ final class SipManager: ObservableObject {
     @Published private(set) var remoteParty = ""
     @Published private(set) var isMuted = false
     @Published private(set) var isSpeakerOn = false
+    /// This phone put the call on hold (the other side hears the PBX's music on hold).
+    @Published private(set) var isOnHold = false
+    /// The other side put the call on hold.
+    @Published private(set) var isHeldByRemote = false
     /// Why the last call failed (SIP status code and reason), shown on the keypad screen.
     @Published private(set) var lastCallError: String?
     @Published var settings = AccountSettings.load()
@@ -304,6 +308,34 @@ final class SipManager: ObservableObject {
         DispatchQueue.main.async { self.isMuted = muted }
     }
 
+    /// Hold or resume, through CallKit so the system call screen and CarPlay stay in step.
+    func setOnHold(_ onHold: Bool) { callKit.requestHold(onHold) }
+
+    /// Applied from CallKit's CXSetHeldCallAction: the app's Hold button, the system call screen,
+    /// CarPlay, or iOS holding the call for a phone call the user answers. Sends the re-INVITE.
+    /// Returns false if the call can't be held or resumed in its state.
+    @discardableResult
+    func applyHold(_ onHold: Bool, call: Call?) -> Bool {
+        guard let call else { return false }
+        switch (onHold, call.state) {
+        case (true, .Paused), (true, .Pausing), (false, .StreamsRunning), (false, .PausedByRemote):
+            return true   // already so
+        case (true, .StreamsRunning), (true, .PausedByRemote), (false, .Paused):
+            break
+        default:
+            appLog("SipPhone: can't \(onHold ? "hold" : "resume") the call while it is \(call.state)")
+            return false
+        }
+        do {
+            if onHold { try call.pause() } else { try call.resume() }
+            appLog("SipPhone: call \(onHold ? "put on hold" : "resumed")")
+            return true
+        } catch {
+            appLog("SipPhone: \(onHold ? "hold" : "resume") failed: \(error)")
+            return false
+        }
+    }
+
     func toggleSpeaker() {
         let on = !isSpeakerOn
         try? AVAudioSession.sharedInstance().overrideOutputAudioPort(on ? .speaker : .none)
@@ -320,7 +352,7 @@ final class SipManager: ObservableObject {
     private func returnToIdleIfNoCalls() {
         let live = core.calls.contains { ![.End, .Released, .Error].contains($0.state) }
         guard !live, phase == .ended || phase == .active || phase == .outgoing || phase == .incoming else { return }
-        phase = .idle; isMuted = false; isSpeakerOn = false
+        phase = .idle; isMuted = false; isSpeakerOn = false; isOnHold = false; isHeldByRemote = false
     }
 
     private func handle(call: Call, state: Call.State, message: String) {
@@ -346,7 +378,12 @@ final class SipManager: ObservableObject {
                 self.phase = .outgoing; self.remoteParty = remote
             case .Connected, .StreamsRunning:
                 self.phase = .active
+                self.isOnHold = false; self.isHeldByRemote = false
                 MissedCallNotifier.shared.clearIncoming()
+            case .Pausing, .Paused:
+                self.isOnHold = true
+            case .PausedByRemote:
+                self.isHeldByRemote = true
             case .End, .Error:
                 self.phase = .ended
                 MissedCallNotifier.shared.clearIncoming()

@@ -142,8 +142,8 @@ See [DEPLOY.md](DEPLOY.md) for TestFlight and App Store. The app icon's source i
 
 ## Files
 
-- `SIP/SipManager.swift`: linphone core, registration, dialing, mute, speaker and DTMF (for example door-open codes on intercoms)
-- `SIP/CallKitManager.swift`: CallKit provider. It maps SIP call states to CallKit and handles answer, end, mute and DTMF from the system UI, including "answered before the INVITE arrived" after a push
+- `SIP/SipManager.swift`: linphone core, registration, dialing, mute, speaker, hold and DTMF (for example door-open codes on intercoms)
+- `SIP/CallKitManager.swift`: CallKit provider. It maps SIP call states to CallKit and handles answer, end, mute, hold and DTMF from the system UI, including "answered before the INVITE arrived" after a push
 - `SIP/AccountSettings.swift`: settings, with the password stored in the Keychain
 - `Views/ContentView.swift`: account form, keypad and in-call screen
 - `App/MissedCallNotifier.swift`: missed-call notifications (banner, app-icon badge, "Call back")

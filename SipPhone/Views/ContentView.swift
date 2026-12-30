@@ -232,7 +232,10 @@ struct InCallView: View {
         switch sip.phase {
         case .incoming: return "Incoming call"
         case .outgoing: return "Calling…"
-        case .active: return "Connected"
+        case .active:
+            if sip.isOnHold { return "On hold" }
+            if sip.isHeldByRemote { return "\(sip.remoteParty) put you on hold" }
+            return "Connected"
         case .ended: return "Call ended"
         case .idle: return ""
         }
@@ -242,7 +245,8 @@ struct InCallView: View {
         VStack(spacing: 24) {
             Spacer()
             Text(sip.remoteParty).font(.largeTitle).bold()
-            Text(status).foregroundStyle(.secondary)
+            Text(status)
+                .foregroundStyle(sip.isOnHold || sip.isHeldByRemote ? AnyShapeStyle(.orange) : AnyShapeStyle(.secondary))
             if let problem = sip.lastCallError {
                 Text(problem).font(.footnote).foregroundStyle(.orange).multilineTextAlignment(.center)
             }
@@ -250,11 +254,16 @@ struct InCallView: View {
             if showKeypad {
                 KeypadGrid { key in if let c = key.first, key != "+" { sip.sendDTMF(c) } }
             } else if sip.phase == .active {
-                HStack(spacing: 36) {
-                    RoundButton(icon: sip.isMuted ? "mic.slash.fill" : "mic.fill", active: sip.isMuted) { sip.setMuted(!sip.isMuted) }
-                    RoundButton(icon: "circle.grid.3x3.fill", active: false) { showKeypad = true }
-                    RoundButton(icon: "speaker.wave.3.fill", active: sip.isSpeakerOn) { sip.toggleSpeaker() }
+                HStack(spacing: 0) {
+                    CallControl(icon: sip.isMuted ? "mic.slash.fill" : "mic.fill", label: "Mute", active: sip.isMuted) {
+                        sip.setMuted(!sip.isMuted)
+                    }
+                    // No tones while on hold: nobody would hear them.
+                    CallControl(icon: "circle.grid.3x3.fill", label: "Keypad", disabled: sip.isOnHold) { showKeypad = true }
+                    CallControl(icon: "speaker.wave.3.fill", label: "Speaker", active: sip.isSpeakerOn) { sip.toggleSpeaker() }
+                    CallControl(icon: "pause.fill", label: "Hold", active: sip.isOnHold) { sip.setOnHold(!sip.isOnHold) }
                 }
+                .padding(.horizontal, 4)
             }
             if showKeypad { Button("Hide keypad") { showKeypad = false } }
             HStack(spacing: 80) {
@@ -344,6 +353,35 @@ struct KeyPressStyle: ButtonStyle {
         configuration.label
             .brightness(configuration.isPressed ? 0.25 : 0)
             .animation(.easeOut(duration: configuration.isPressed ? 0 : 0.25), value: configuration.isPressed)
+    }
+}
+
+/// An in-call button with its name under it. Four share the screen's width, also on an iPhone SE.
+private struct CallControl: View {
+    let icon: String
+    let label: String
+    var active = false
+    var disabled = false
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            VStack(spacing: 6) {
+                Image(systemName: icon).font(.title2)
+                    .frame(width: 64, height: 64)
+                    .background(active ? Color.white : Color(.secondarySystemBackground))
+                    .foregroundStyle(active ? .black : .primary)
+                    .clipShape(Circle())
+                Text(label).font(.caption).foregroundStyle(.secondary)
+            }
+            .frame(maxWidth: .infinity)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .disabled(disabled)
+        .opacity(disabled ? 0.4 : 1)
+        .accessibilityLabel(label)
+        .accessibilityAddTraits(active ? .isSelected : [])
     }
 }
 

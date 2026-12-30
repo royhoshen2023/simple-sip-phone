@@ -48,7 +48,7 @@ A FAMILIAR KEYPAD
 • Dial extensions, outside numbers, SIP addresses or IP phones directly
 • Type an extension's number to see its name and live status before you call
 • Send tones during a call, for example to open a door station or use voice menus
-• Mute and speaker controls
+• Mute, speaker and hold controls. Hold also works from the Lock Screen and in CarPlay, and lets you answer a regular phone call without losing the SipPhone call
 • Do Not Disturb: tap the moon at the top of the keypad, and calls go to your voicemail or call forwarding instead, until you turn it off (needs the free Simple Sip Phone module 1.9 or later)
 
 LISTEN TO YOUR CALLS
@@ -136,6 +136,7 @@ THINGS TO TRY
 - Incoming call: please contact us at [PHONE/EMAIL] during review and we will call your test extension so you can see it ring on the iOS call screen (also with the app closed or the iPhone locked).
 - Recents tab: shows the calls you made and received. If you leave our call unanswered, you also see a missed-call notification and a badge on the app icon.
 - Do Not Disturb: tap the moon button at the top of the Keypad. The status turns purple and reads "Do Not Disturb", and the test PBX sends calls to the test extension straight to voicemail instead of ringing the iPhone. Tap the moon again to turn it off.
+- Hold: during a call, tap Hold on the call screen (or on the iOS call screen). The other side hears the PBX's music on hold; tap Hold again to resume.
 - Recordings tab: lists the PBX's recordings of the calls the test extension made or answered (we made a few test calls before submitting). Tap one to play it; drag the slider to skip. Recordings come only from the user's own PBX, and only for the signed-in extension's own calls.
 
 CARPLAY
