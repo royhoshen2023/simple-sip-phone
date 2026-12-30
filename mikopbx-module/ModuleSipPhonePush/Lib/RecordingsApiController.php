@@ -7,7 +7,6 @@ use MikoPBX\Common\Models\Extensions;
 use MikoPBX\Core\System\Storage\ConvertedRecordingCache;
 use MikoPBX\Core\System\Storage\StorageAdapter;
 use MikoPBX\Core\System\SystemMessages;
-use Modules\ModuleSipPhonePush\Models\ModuleSipPhonePush;
 use Phalcon\Mvc\Controller;
 
 /**
@@ -17,8 +16,10 @@ use Phalcon\Mvc\Controller;
  * GET /pbxcore/api/sipphone/recordings/play?id=<cdr id>    the recording as MP3 (or WAV)
  *
  * Authenticated with the extension's own SIP credentials (see SipCredentials). Off until the admin
- * turns on "Let app users play recordings of their own calls" in the module's settings: until then
- * the list answers enabled=false and playback 403. An extension only gets calls where it is the
+ * turns on "Let app users play recordings of their own calls" in the module's settings, for all
+ * extensions or only some (see RecordingAccess). For an extension without access the list answers
+ * enabled=false, with reason "off" (turned off) or "extension" (not for this extension), and
+ * playback answers 403. An extension only gets calls where it is the
  * called party (dst_num) of the recorded leg, or the caller (src_num) from its own SIP channel, so
  * an outside caller showing the extension's number doesn't count. A call it didn't take part in
  * can't be listed or played, whatever id is asked for.
@@ -39,8 +40,11 @@ class RecordingsApiController extends Controller
             $this->rejectLogin();
             return;
         }
-        if (!self::enabled()) {
-            $this->response->setPayloadSuccess(['result' => true, 'enabled' => false, 'data' => [], 'hasMore' => false]);
+        $access = RecordingAccess::state($me);
+        if ($access !== RecordingAccess::ON) {
+            $this->response->setPayloadSuccess([
+                'result' => true, 'enabled' => false, 'reason' => $access, 'data' => [], 'hasMore' => false,
+            ]);
             return;
         }
 
@@ -88,8 +92,11 @@ class RecordingsApiController extends Controller
             $this->rejectLogin();
             return;
         }
-        if (!self::enabled()) {
-            $this->response->setPayloadError('Recordings are turned off in the Simple Sip Phone module', 403);
+        $access = RecordingAccess::state($me);
+        if ($access !== RecordingAccess::ON) {
+            $this->response->setPayloadError($access === RecordingAccess::OFF
+                ? 'Recordings are turned off in the Simple Sip Phone module'
+                : "Recordings are turned off for extension {$me} in the Simple Sip Phone module", 403);
             return;
         }
 
@@ -125,12 +132,6 @@ class RecordingsApiController extends Controller
     private static function mine(string $me): array
     {
         return ['me' => $me, 'chan' => "PJSIP/{$me}-%"];
-    }
-
-    private static function enabled(): bool
-    {
-        $settings = ModuleSipPhonePush::findFirst();
-        return $settings !== null && (int)$settings->app_recordings === 1;
     }
 
     /** @return array<string, string> extension number => name */

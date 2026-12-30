@@ -4,7 +4,9 @@ namespace Modules\ModuleSipPhonePush\App\Controllers;
 
 use MikoPBX\AdminCabinet\Controllers\BaseController;
 use MikoPBX\AdminCabinet\Providers\AssetProvider;
+use MikoPBX\Common\Models\Extensions;
 use Modules\ModuleSipPhonePush\App\Forms\ModuleSipPhonePushForm;
+use Modules\ModuleSipPhonePush\Lib\RecordingAccess;
 use Modules\ModuleSipPhonePush\Models\ModuleSipPhonePush;
 use Modules\ModuleSipPhonePush\Models\PushTokens;
 
@@ -47,6 +49,7 @@ class ModuleSipPhonePushController extends BaseController
             ];
         }
         $this->view->devices = $devices;
+        $this->view->recordingChoices = self::extensionChoices();
 
         $this->view->pick('Modules/' . $this->moduleUniqueID . '/ModuleSipPhonePush/index');
     }
@@ -75,7 +78,30 @@ class ModuleSipPhonePushController extends BaseController
         $record->wait_seconds = max(3, min(30, (int)($data['wait_seconds'] ?? 20)));
         $recordings = strtolower((string)($data['app_recordings'] ?? ''));
         $record->app_recordings = in_array($recordings, ['1', 'on', 'true'], true) ? 1 : 0;
+        $scope = (string)($data['recordings_scope'] ?? '');
+        $record->recordings_scope = in_array($scope, RecordingAccess::SCOPES, true) ? $scope : RecordingAccess::ALL;
+        $record->recordings_extensions = RecordingAccess::normalize($data['recordings_extensions'] ?? '');
 
         $this->saveEntity($record);
+    }
+
+    /**
+     * The PBX's user extensions for the recordings picker, by number.
+     *
+     * @return array<int, array{number: string, name: string}>
+     */
+    private static function extensionChoices(): array
+    {
+        $choices = [];
+        $extensions = Extensions::find([
+            'conditions' => 'type = :type:',
+            'bind'       => ['type' => Extensions::TYPE_SIP],
+            'columns'    => 'number,callerid',
+        ]);
+        foreach ($extensions as $extension) {
+            $choices[] = ['number' => (string)$extension->number, 'name' => trim((string)$extension->callerid)];
+        }
+        usort($choices, static fn($a, $b) => strnatcmp($a['number'], $b['number']));
+        return $choices;
     }
 }

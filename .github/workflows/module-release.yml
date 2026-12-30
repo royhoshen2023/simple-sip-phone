@@ -54,7 +54,7 @@ jobs:
           2. In MikoPBX, open **Modules → Install from file**, upload the zip, then enable the module. An update keeps its settings.
           3. On the module's page, **Send pushes via** is already **SipPhone push relay**: nothing to enter.
           4. Sign in to the SipPhone app (App Store) on your iPhone. Within a minute it appears under **Devices with push enabled**, and calls ring even when the app is closed.
-          5. Optional: to let users listen to their own call recordings in the app's Recordings tab, turn on **Let app users play recordings of their own calls** on the module's page.
+          5. Optional: to let users listen to their own call recordings in the app's Recordings tab, turn on **Let app users play recordings of their own calls** on the module's page, for all extensions or only the ones you choose.
 
           Setup and troubleshooting: $repo/blob/main/mikopbx-module/ModuleSipPhonePush/README.md
           EOF

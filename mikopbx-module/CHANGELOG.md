@@ -3,6 +3,17 @@
 Download a version from the [Releases page](https://github.com/royhoshen2023/sip-client-ios/releases/latest).
 Install it in MikoPBX under **Modules → Install from file**, then enable it. An update keeps its settings.
 
+## 1.10.0
+
+- **Recordings for some extensions only.** Under **Let app users play recordings of their own calls**,
+  a new **Which extensions** setting chooses who gets the app's Recordings tab: **All extensions** (as
+  before, and what an update keeps), **Only the extensions chosen below**, or **All extensions except
+  the ones chosen below**, with a searchable list of the PBX's extensions. An extension without access
+  sees "Recordings are turned off" in the app, and the API answers `reason: "extension"` (or `"off"`
+  when the setting is off for everyone).
+- `diagnose.php` shows who gets recordings, and with `diagnose.php <extension>` whether that
+  extension can play them.
+
 ## 1.9.2
 
 - **Fixed: Do Not Disturb didn't stop calls after updating the module.** MikoPBX doesn't always

@@ -55,6 +55,25 @@
             <label>{{ t._('module_sipphonepush_AppRecordings') }}</label>
         </div>
     </div>
+    <div id="recordings-scope-settings">
+        <div class="ten wide field">
+            <label>{{ t._('module_sipphonepush_RecordingsScope') }}</label>
+            {{ form.render('recordings_scope') }}
+        </div>
+        <div class="ten wide field" id="recordings-extensions-field">
+            <label>{{ t._('module_sipphonepush_RecordingsExtensions') }}</label>
+            <div class="ui fluid multiple search selection dropdown" id="recordings-extensions-dropdown">
+                {{ form.render('recordings_extensions') }}
+                <i class="dropdown icon"></i>
+                <div class="default text">{{ t._('module_sipphonepush_RecordingsExtensionsPlaceholder') }}</div>
+                <div class="menu">
+                    {% for choice in recordingChoices %}
+                        <div class="item" data-value="{{ choice['number']|e }}">{{ choice['number']|e }}{% if choice['name'] != '' %} {{ choice['name']|e }}{% endif %}</div>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+    </div>
     <div class="ui message">{{ t._('module_sipphonepush_RecordingsInfo') }}</div>
 
     {{ partial("partials/submitbutton", ['indexurl': 'module-sip-phone-push/module-sip-phone-push/index']) }}

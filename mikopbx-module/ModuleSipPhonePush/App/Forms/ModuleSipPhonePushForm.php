@@ -4,6 +4,7 @@ namespace Modules\ModuleSipPhonePush\App\Forms;
 
 use MikoPBX\AdminCabinet\Forms\BaseForm;
 use Modules\ModuleSipPhonePush\Lib\PushSender;
+use Modules\ModuleSipPhonePush\Lib\RecordingAccess;
 use Phalcon\Forms\Element\Check;
 use Phalcon\Forms\Element\Hidden;
 use Phalcon\Forms\Element\Numeric;
@@ -40,5 +41,18 @@ class ModuleSipPhonePushForm extends BaseForm
             $recordings['checked'] = 'checked';
         }
         $this->add(new Check('app_recordings', $recordings));
+        $this->add(new Select('recordings_scope', [
+            RecordingAccess::ALL    => $this->translation->_('module_sipphonepush_RecordingsScopeAll'),
+            RecordingAccess::ONLY   => $this->translation->_('module_sipphonepush_RecordingsScopeOnly'),
+            RecordingAccess::EXCEPT => $this->translation->_('module_sipphonepush_RecordingsScopeExcept'),
+        ], [
+            'value'    => RecordingAccess::scope($entity),
+            'useEmpty' => false,
+            'class'    => 'ui selection dropdown',
+        ]));
+        // The value of the extension picker on the page (a multiple-selection dropdown).
+        $this->add(new Hidden('recordings_extensions', [
+            'value' => RecordingAccess::normalize($entity->recordings_extensions ?? ''),
+        ]));
     }
 }

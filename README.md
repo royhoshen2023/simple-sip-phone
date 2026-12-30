@@ -98,7 +98,8 @@ do not disturb, offline or disabled**. Tap the phone button to call one, pull do
 
 The **Recordings** tab lists the PBX's recordings of the calls this extension made or answered, newest first. Tap
 one to listen; drag the slider to jump. Needs the Simple Sip Phone module 1.7.0 or later, with **Let app users play
-recordings of their own calls** turned on in its settings (off by default), and call recording on in MikoPBX.
+recordings of their own calls** turned on in its settings (off by default), and call recording on in MikoPBX. With
+module 1.10.0 or later the administrator can allow it for all extensions or only some (**Which extensions**).
 
 - The list comes from `GET /pbxcore/api/sipphone/recordings`, signed in like the extension list. An extension only
   gets calls it took part in: the called party of the recorded leg, or the caller from its own SIP channel.

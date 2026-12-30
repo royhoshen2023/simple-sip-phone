@@ -61,14 +61,20 @@ and `dnd` (Do Not Disturb on, v1.9.2).
 ## Call recordings for the app (v1.7.0)
 
 With **Let app users play recordings of their own calls** turned on (module settings, **off by default**), the app's
-**Recordings** tab lists and plays the recordings of the calls the signed-in extension made or answered:
+**Recordings** tab lists and plays the recordings of the calls the signed-in extension made or answered.
+
+**Which extensions** (v1.10.0) chooses who gets them: **All extensions** (the default), **Only the extensions chosen
+below**, or **All extensions except the ones chosen below**. Pick the extensions in the searchable list under it. An
+extension without access sees "Recordings are turned off" in the app. `diagnose.php <extension>` shows whether an
+extension can play them.
 
 - `GET /pbxcore/api/sipphone/recordings?offset=0&limit=50`: newest first, signed in like the extension list. Each
   entry has `id`, `time` (Unix time), `direction` (`in`/`out`), `number` and `name` of the other party, and
-  `duration` (seconds talked). With the setting off it answers `enabled: false` and no recordings.
+  `duration` (seconds talked). For an extension without access it answers `enabled: false`, no recordings, and
+  `reason`: `off` (the setting is off) or `extension` (not chosen under **Which extensions**).
 - `GET /pbxcore/api/sipphone/recordings/play?id=<id>`: the recording. MP3 as it is; WebM/Opus (MikoPBX 2025 and
   later) and WAV are converted to mono MP3 with MikoPBX's own conversion cache, because iOS can't play WebM.
-  Recordings moved to S3 storage are fetched as the web interface does.
+  Recordings moved to S3 storage are fetched as the web interface does. Without access it answers 403.
 - An extension only gets calls it took part in: the called party (`dst_num`) of the recorded leg, or the caller
   (`src_num`) from its own SIP channel, so an outside caller showing the extension's number doesn't count. Any
   other id answers 404.

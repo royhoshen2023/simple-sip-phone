@@ -2,6 +2,7 @@
 var ModuleSipPhonePush = {
 	$formObj: $('#module-sip-phone-push-form'),
 	$mode: $('#push_mode'),
+	$recordingsScope: $('#recordings_scope'),
 
 	validateRules: {
 		relayUrl: {
@@ -15,6 +16,10 @@ var ModuleSipPhonePush = {
 		keyId: {
 			identifier: 'key_id',
 			rules: [{ type: 'sipPhoneOwnKeyId', prompt: globalTranslate.module_sipphonepush_ValidateKeyId }],
+		},
+		recordingsExtensions: {
+			identifier: 'recordings_extensions',
+			rules: [{ type: 'sipPhoneRecordingsList', prompt: globalTranslate.module_sipphonepush_ValidateRecordingsList }],
 		},
 		waitSeconds: {
 			identifier: 'wait_seconds',
@@ -33,6 +38,20 @@ var ModuleSipPhonePush = {
 		$('#own-key-settings').toggle(own);
 	},
 
+	recordingsOn: function () {
+		return $('#app_recordings').is(':checked');
+	},
+
+	recordingsScope: function () {
+		return ModuleSipPhonePush.$recordingsScope.val() || 'all';
+	},
+
+	// "Which extensions" only while recordings are on; the extension picker only for some extensions.
+	showRecordingFields: function () {
+		$('#recordings-scope-settings').toggle(ModuleSipPhonePush.recordingsOn());
+		$('#recordings-extensions-field').toggle(ModuleSipPhonePush.recordingsScope() !== 'all');
+	},
+
 	initialize: function () {
 		// Team ID and Key ID are needed only with this PBX's own key.
 		$.fn.form.settings.rules.sipPhoneOwnKeyId = function (value) {
@@ -41,10 +60,17 @@ var ModuleSipPhonePush = {
 		$.fn.form.settings.rules.sipPhoneRelayUrl = function (value) {
 			return value === '' || /^https:\/\/[^\s\/]+/.test(value);
 		};
+		// "Only the extensions chosen below" needs at least one.
+		$.fn.form.settings.rules.sipPhoneRecordingsList = function (value) {
+			return !ModuleSipPhonePush.recordingsOn() || ModuleSipPhonePush.recordingsScope() !== 'only' || value !== '';
+		};
 
 		ModuleSipPhonePush.$mode.dropdown({ onChange: ModuleSipPhonePush.showModeFields });
-		$('#app-recordings-toggle').checkbox();
+		$('#app-recordings-toggle').checkbox({ onChange: ModuleSipPhonePush.showRecordingFields });
+		ModuleSipPhonePush.$recordingsScope.dropdown({ onChange: ModuleSipPhonePush.showRecordingFields });
+		$('#recordings-extensions-dropdown').dropdown({ fullTextSearch: true });
 		ModuleSipPhonePush.showModeFields();
+		ModuleSipPhonePush.showRecordingFields();
 
 		Form.$formObj = ModuleSipPhonePush.$formObj;
 		Form.url = globalRootUrl + 'module-sip-phone-push/module-sip-phone-push/save';

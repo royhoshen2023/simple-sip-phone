@@ -182,7 +182,8 @@ Contact for review questions: [YOUR NAME], [EMAIL], [PHONE]
 4. **Push module installed** (Simple Sip Phone module 1.7.0 or later, through the push relay or with
    your APNs key), so ringing with the app closed works for the reviewer.
 5. **Recordings for the test extension.** On the module's page, keep **Let app users play recordings
-   of their own calls** on, with call recording on in MikoPBX. Make two or three short calls
+   of their own calls** on, with call recording on in MikoPBX. If **Which extensions** isn't **All
+   extensions**, make sure the test extension is allowed (`diagnose.php <extension>` tells). Make two or three short calls
    to and from the test extension, so the reviewer's Recordings tab isn't empty, and check
    in the app that they play.
 6. Test all of it yourself from **mobile data** (not your Wi-Fi) before submitting.

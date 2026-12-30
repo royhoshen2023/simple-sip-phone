@@ -14,6 +14,7 @@ use MikoPBX\Core\System\Util;
 use Modules\ModuleSipPhonePush\Lib\AsteriskCli;
 use Modules\ModuleSipPhonePush\Lib\DoNotDisturb;
 use Modules\ModuleSipPhonePush\Lib\PushSender;
+use Modules\ModuleSipPhonePush\Lib\RecordingAccess;
 use Modules\ModuleSipPhonePush\Lib\SipPhonePushConf;
 use Modules\ModuleSipPhonePush\Lib\WakeState;
 
@@ -73,6 +74,8 @@ line('Dialplan', SipPhonePushConf::dialplanIsCurrent()
     ? 'current (dialplan ' . SipPhonePushConf::dialplanMark() . ')'
     : 'OUTDATED: Asterisk runs an older [sipphone-push]; the cron regenerates it within a minute, or run "diagnose.php <extension> reload"');
 
+line('Recordings in the app', RecordingAccess::describe());
+
 $stamp = sys_get_temp_dir() . '/sipphone-push-reload';
 line('Last automatic reload', is_file($stamp) ? date('Y-m-d H:i:s', (int)file_get_contents($stamp)) : 'never');
 $stamp = sys_get_temp_dir() . '/sipphone-push-dialplan-reload';
@@ -104,6 +107,13 @@ if ($extension !== '') {
     line('app API', AsteriskCli::managerWorks()
         ? 'reaches Asterisk (Manager on 127.0.0.1)'
         : 'CAN\'T reach Asterisk: the app can\'t read or change Do Not Disturb (see the log)');
+
+    echo "\n== Recordings in the app ==\n";
+    line($extension, match (RecordingAccess::state($extension)) {
+        RecordingAccess::ON  => 'can play the recordings of its own calls',
+        RecordingAccess::OFF => 'no: recordings are turned off for all extensions',
+        default              => 'no: not chosen for recordings ("Which extensions" in the module settings)',
+    });
 
     echo "\n== Live contacts of {$extension} ==\n";
     $contacts = PushSender::getContacts($extension);

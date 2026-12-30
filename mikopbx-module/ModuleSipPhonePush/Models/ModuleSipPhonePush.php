@@ -65,6 +65,21 @@ class ModuleSipPhonePush extends ModulesModelsBase
      */
     public $app_recordings;
 
+    /**
+     * Which extensions get recordings: 'all' (empty: all), 'only' or 'except' the ones in
+     * recordings_extensions. See Lib/RecordingAccess.
+     *
+     * @Column(type="string", nullable=true)
+     */
+    public $recordings_scope;
+
+    /**
+     * Comma-separated extension numbers for recordings_scope 'only' or 'except', e.g. "201,203".
+     *
+     * @Column(type="string", nullable=true)
+     */
+    public $recordings_extensions;
+
     public function initialize(): void
     {
         $this->setSource('m_ModuleSipPhonePush');
