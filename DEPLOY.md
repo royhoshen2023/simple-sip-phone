@@ -30,18 +30,7 @@ For a phone app that talks to your own MikoPBX, **TestFlight** is usually the ri
 
 Check this list when preparing each new version; remove an item once it's done.
 
-- **0.0.6 submission checklist** (remove once submitted). On the 0.0.6 version page in App Store Connect:
-  1. **Build:** choose build 55 (Do Not Disturb, Hold, no TLS).
-  2. **What's New:** paste the 0.0.6 text from `design/app-store/listing.md`.
-  3. **Description:** paste it from `listing.md`. It changed since 0.0.5: "UDP and TCP transports" (no TLS), the
-     Do Not Disturb and hold bullets, and "do not disturb" in the status list.
-  4. **Screenshots:** delete the old ones and upload 1 to 6 from `design/app-store/screenshots/6.9-inch` (and a
-     6.3-inch folder if that slot is used). The set adds the Recordings tab (3rd), the moon on the Keypad and a
-     "Do not disturb" extension. 0.0.5 shipped with the old set.
-  5. **App Review notes:** paste them from `listing.md` (new lines for Do Not Disturb and Hold), with the real
-     extension, password, server and contact details typed in App Store Connect only, never in this repository.
-  6. **Test PBX:** give the review extension a voicemail as its **"on busy" forwarding**, so the reviewer's Do Not
-     Disturb test sends calls somewhere. The test PBX already runs module 1.9.2.
+- None right now.
 
 ## Upload a build (every release)
 
