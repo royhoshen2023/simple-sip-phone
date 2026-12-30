@@ -30,6 +30,9 @@ For a phone app that talks to your own MikoPBX, **TestFlight** is usually the ri
 
 Check this list when preparing each new version; remove an item once it's done.
 
+- **0.0.6: new App Store screenshots.** On the 0.0.6 version page, delete the old screenshots and upload
+  1 to 6 from `design/app-store/screenshots/6.9-inch` (and a 6.3-inch folder if that slot is used). They add
+  the Recordings tab (3rd) and match the app's 5 tabs, keypad and Account form. 0.0.5 shipped with the old set.
 - **0.0.6 or 0.0.7: SIP over TLS.** Registering with transport TLS fails with "io error": the TLS
   connection fails before the PBX answers. Most likely cause: MikoPBX's default self-signed
   certificate (and an IP address never matches a certificate's name). SipPhone trusts it for the
