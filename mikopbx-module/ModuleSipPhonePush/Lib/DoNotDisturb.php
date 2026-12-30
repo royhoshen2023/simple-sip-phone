@@ -2,9 +2,7 @@
 
 namespace Modules\ModuleSipPhonePush\Lib;
 
-use MikoPBX\Core\System\Processes;
 use MikoPBX\Core\System\SystemMessages;
-use MikoPBX\Core\System\Util;
 
 /**
  * Do Not Disturb for an extension, switched from the SipPhone app (see DndApiController).
@@ -45,7 +43,8 @@ final class DoNotDisturb
     }
 
     /**
-     * Turns Do Not Disturb on or off and shows the change at once. Returns the state now in effect.
+     * Turns Do Not Disturb on or off and shows the change at once. Returns the state now in effect;
+     * throws if Asterisk didn't take the change (it couldn't be reached), so the app shows an error.
      */
     public static function set(string $extension, bool $on): bool
     {
@@ -55,10 +54,13 @@ final class DoNotDisturb
         self::cli($on
             ? 'database put ' . self::FAMILY . " {$extension} 1"
             : 'database del ' . self::FAMILY . " {$extension}");
+        if (self::isOn($extension) !== $on) {
+            throw new \RuntimeException("Asterisk didn't save Do Not Disturb for extension {$extension}");
+        }
         SystemMessages::sysLogMsg(PushSender::LOG_TAG,
             "Extension {$extension}: Do Not Disturb " . ($on ? 'on' : 'off'), LOG_INFO);
         WakeState::refresh([$extension], (new PushSender())->isConfigured());
-        return self::isOn($extension);
+        return $on;
     }
 
     /** Extension numbers go into CLI commands: digits and letters only. */
@@ -70,8 +72,6 @@ final class DoNotDisturb
     /** Runs an Asterisk CLI command; the output lines. */
     private static function cli(string $command): array
     {
-        $out = [];
-        Processes::mwExec(Util::which('asterisk') . ' -rx ' . escapeshellarg($command), $out);
-        return $out;
+        return AsteriskCli::run($command);
     }
 }

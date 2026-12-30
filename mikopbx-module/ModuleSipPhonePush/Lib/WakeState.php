@@ -2,9 +2,7 @@
 
 namespace Modules\ModuleSipPhonePush\Lib;
 
-use MikoPBX\Core\System\Processes;
 use MikoPBX\Core\System\SystemMessages;
-use MikoPBX\Core\System\Util;
 
 /**
  * Shows extensions that use the iPhone app as free while a push can wake the app, also after their
@@ -178,8 +176,6 @@ final class WakeState
     /** @return string[] the command's output lines */
     private static function cli(string $command): array
     {
-        $out = [];
-        Processes::mwExec(Util::which('asterisk') . ' -rx ' . escapeshellarg($command), $out);
-        return $out;
+        return AsteriskCli::run($command);
     }
 }

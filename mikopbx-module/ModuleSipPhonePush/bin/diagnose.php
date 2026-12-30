@@ -11,6 +11,7 @@
 
 use MikoPBX\Core\System\Processes;
 use MikoPBX\Core\System\Util;
+use Modules\ModuleSipPhonePush\Lib\AsteriskCli;
 use Modules\ModuleSipPhonePush\Lib\DoNotDisturb;
 use Modules\ModuleSipPhonePush\Lib\PushSender;
 use Modules\ModuleSipPhonePush\Lib\SipPhonePushConf;
@@ -95,6 +96,9 @@ if ($extension !== '') {
     line($extension, DoNotDisturb::isOn($extension)
         ? 'ON (no push; calls go to its "on busy" forwarding, or the caller hears busy)'
         : 'off');
+    line('app API', AsteriskCli::managerWorks()
+        ? 'reaches Asterisk (Manager on 127.0.0.1)'
+        : 'CAN\'T reach Asterisk: the app can\'t read or change Do Not Disturb (see the log)');
 
     echo "\n== Live contacts of {$extension} ==\n";
     $contacts = PushSender::getContacts($extension);

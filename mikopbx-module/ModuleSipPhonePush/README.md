@@ -56,7 +56,7 @@ The module also adds `GET /pbxcore/api/sipphone/extensions`, which the app's **E
 extensions. It needs no API key. The caller signs in with HTTP Basic auth using its **own extension number and SIP
 password**, and disabled extensions are refused. Failed sign-ins are logged like web-interface failures, so
 fail2ban blocks brute-force attempts. Each entry returns `number`, `name`, `status` (Available, Unavailable or Disabled)
-and `dnd` (Do Not Disturb on, v1.9.0).
+and `dnd` (Do Not Disturb on, v1.9.1).
 
 ## Call recordings for the app (v1.7.0)
 
@@ -75,7 +75,7 @@ With **Let app users play recordings of their own calls** turned on (module sett
 
 Call recording must be on in MikoPBX (**General settings → Call recording**).
 
-## Do Not Disturb (v1.9.0)
+## Do Not Disturb (v1.9.1)
 
 The moon button on the app's **Keypad** (SipPhone 0.0.6 and later) turns Do Not Disturb on or off for the signed-in
 extension. While it's on:
@@ -147,3 +147,6 @@ MikoPBX's system log (**System → System logs**, file `messages`) has lines tag
   production. The app tells the module which.
 - `APNs key error`: the Team ID, Key ID or `.p8` contents are wrong.
 - `libcurl has no HTTP/2 support`: the PBX's curl can't talk to APNs.
+- `Asterisk command failed: … Asterisk Manager …`: the app's API (Do Not Disturb, the extension list's
+  free status) can't reach Asterisk's Manager on 127.0.0.1 with MikoPBX's internal login. `diagnose.php
+  <extension>` shows **app API** under Do Not Disturb.

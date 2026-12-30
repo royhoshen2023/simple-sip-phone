@@ -3,6 +3,16 @@
 Download a version from the [Releases page](https://github.com/royhoshen2023/sip-client-ios/releases/latest).
 Install it in MikoPBX under **Modules → Install from file**, then enable it. An update keeps its settings.
 
+## 1.9.1
+
+- **Fixed: the app couldn't turn Do Not Disturb on** (the moon button didn't change). The app's API runs
+  in MikoPBX's web PHP as the user `www`, which may not use `asterisk -rx`, so the change never reached
+  Asterisk and the API answered "off". The API now talks to Asterisk through the Asterisk Manager on
+  127.0.0.1 (MikoPBX's internal `phpagi` login); the cron job and the call script still use
+  `asterisk -rx` as root. If Asterisk can't be reached, the app now gets an error instead of "off".
+- The same fix makes the extension list's free status for sleeping iPhones (1.8.0) work from the API.
+- `diagnose.php <extension>` shows whether the app's API reaches Asterisk.
+
 ## 1.9.0
 
 - **Do Not Disturb.** SipPhone 0.0.6 has a moon button on the Keypad that turns Do Not Disturb on and off
