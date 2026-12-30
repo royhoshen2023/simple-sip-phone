@@ -6,7 +6,7 @@
  *   php -f bin/diagnose.php                 overview of all extensions that use the app
  *   php -f bin/diagnose.php 201             the same, plus extension 201's live contacts
  *   php -f bin/diagnose.php 201 push        also sends a test call push (the iPhone rings for ~25 s)
- *   php -f bin/diagnose.php 201 reload      also regenerates pjsip.conf and shows the result
+ *   php -f bin/diagnose.php 201 reload      also regenerates pjsip.conf and the dialplan, and shows the result
  */
 
 use MikoPBX\Core\System\Processes;
@@ -69,9 +69,14 @@ if ($sender->mode() === 'relay') {
     line('apns-send helper', PushSender::helperPath() ?? 'MISSING');
 }
 line('Module overrides hook', method_exists(SipPhonePushConf::class, 'overridePJSIPOptions') ? 'present' : 'MISSING');
+line('Dialplan', SipPhonePushConf::dialplanIsCurrent()
+    ? 'current (dialplan ' . SipPhonePushConf::dialplanMark() . ')'
+    : 'OUTDATED: Asterisk runs an older [sipphone-push]; the cron regenerates it within a minute, or run "diagnose.php <extension> reload"');
 
 $stamp = sys_get_temp_dir() . '/sipphone-push-reload';
 line('Last automatic reload', is_file($stamp) ? date('Y-m-d H:i:s', (int)file_get_contents($stamp)) : 'never');
+$stamp = sys_get_temp_dir() . '/sipphone-push-dialplan-reload';
+line('Last dialplan reload', is_file($stamp) ? date('Y-m-d H:i:s', (int)file_get_contents($stamp)) : 'never');
 
 echo "\n== Extensions with a push token (use the app) ==\n";
 $apps = PushSender::extensionsWithTokens();
@@ -128,8 +133,10 @@ if ($extension !== '' && $action === 'push') {
 }
 
 if ($extension !== '' && $action === 'reload') {
-    echo "\n== Regenerating pjsip.conf ==\n";
+    echo "\n== Regenerating pjsip.conf and the dialplan ==\n";
     \MikoPBX\Core\Asterisk\Configs\SIPConf::reload();
+    \MikoPBX\Core\Asterisk\Configs\ExtensionsConf::reload();
     sleep(2);
     line($extension, aorSettings($asterisk, $extension));
+    line('Dialplan', SipPhonePushConf::dialplanIsCurrent() ? 'current' : 'STILL OUTDATED');
 }

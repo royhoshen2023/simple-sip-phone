@@ -3,6 +3,16 @@
 Download a version from the [Releases page](https://github.com/royhoshen2023/sip-client-ios/releases/latest).
 Install it in MikoPBX under **Modules → Install from file**, then enable it. An update keeps its settings.
 
+## 1.9.2
+
+- **Fixed: Do Not Disturb didn't stop calls after updating the module.** MikoPBX doesn't always
+  regenerate the dialplan when a module is updated, so Asterisk kept running the old `[sipphone-push]`
+  without the Do Not Disturb check. The module's cron job now checks every minute that Asterisk runs
+  this version's dialplan (its first line carries a fingerprint, `dialplan 0cb95721`) and regenerates
+  it if not, at most every 15 minutes.
+- `diagnose.php` shows **Dialplan: current** or **OUTDATED**; `diagnose.php <extension> reload` also
+  regenerates the dialplan.
+
 ## 1.9.1
 
 - **Fixed: the app couldn't turn Do Not Disturb on** (the moon button didn't change). The app's API runs

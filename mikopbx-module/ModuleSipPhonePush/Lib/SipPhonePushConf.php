@@ -62,14 +62,51 @@ class SipPhonePushConf extends ConfigClass
      */
     public function extensionGenInternalUsersPreDial(): string
     {
-        return 'same => n,Gosub(' . self::CONTEXT . ',${EXTEN},1)' . " \n\t";
+        return self::preDialStep();
     }
 
     public function extensionGenContexts(): string
     {
-        $state = '${DEVICE_STATE(PJSIP/${EXTEN})}';
         return '[' . self::CONTEXT . ']' . PHP_EOL
-            . 'exten => _X!,1,NoOp(SipPhone push for ${EXTEN})' . PHP_EOL . "\t"
+            . 'exten => _X!,1,NoOp(SipPhone push for ${EXTEN} - dialplan ' . self::dialplanMark() . ')' . PHP_EOL . "\t"
+            . self::contextSteps() . PHP_EOL;
+    }
+
+    /**
+     * A fingerprint of the context's steps, shown in its first line, so the cron (collect_tokens.php)
+     * and diagnose.php can tell whether Asterisk runs this module version's dialplan.
+     */
+    public static function dialplanMark(): string
+    {
+        return substr(sha1(self::contextSteps() . self::preDialStep()), 0, 8);
+    }
+
+    /**
+     * Whether Asterisk runs this version's dialplan: MikoPBX doesn't always regenerate it when the
+     * module is updated, and then the old [sipphone-push] stays in use (for 1.9.0: no Do Not Disturb).
+     * True when Asterisk doesn't answer, so nothing is reloaded for that.
+     */
+    public static function dialplanIsCurrent(): bool
+    {
+        $context = implode("\n", AsteriskCli::run('dialplan show ' . self::CONTEXT));
+        if (trim($context) === '') {
+            return true;
+        }
+        $users = implode("\n", AsteriskCli::run('dialplan show internal-users'));
+        return str_contains($context, 'dialplan ' . self::dialplanMark())
+            && str_contains($users, 'Gosub(' . self::CONTEXT . ',${EXTEN},1)');
+    }
+
+    private static function preDialStep(): string
+    {
+        return 'same => n,Gosub(' . self::CONTEXT . ',${EXTEN},1)' . " \n\t";
+    }
+
+    /** [sipphone-push] after its first line. */
+    private static function contextSteps(): string
+    {
+        $state = '${DEVICE_STATE(PJSIP/${EXTEN})}';
+        return ''
             // Do Not Disturb (switched in the app, see DoNotDisturb): no push, and the call is handled
             // as busy by MikoPBX's next step ("on busy" forwarding, or busy for the caller).
             . 'same => n,GotoIf(${DB_EXISTS(' . DoNotDisturb::FAMILY . '/${EXTEN})}?dnd)' . PHP_EOL . "\t"
@@ -83,7 +120,7 @@ class SipPhonePushConf extends ConfigClass
             // A queue calling its member: just fail that leg, the queue tries the others.
             . 'same => n,ExecIf($["${QUEUE_SRC_CHAN}x" != "x"]?Hangup(17))' . PHP_EOL . "\t"
             . 'same => n,Set(IS_BUSY=1)' . PHP_EOL . "\t"
-            . 'same => n,Return()' . PHP_EOL . PHP_EOL;
+            . 'same => n,Return()' . PHP_EOL;
     }
 
     /**

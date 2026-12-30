@@ -4,7 +4,8 @@
  * Cron (every minute): remembers push tokens from current registrations of all extensions,
  * so a phone can still be woken after its registration has expired. Also makes sure extensions that
  * use the app run without qualify and accept a 7-day registration, so they stay online while the app sleeps,
- * and shows them as free while a push can wake the app (WakeState).
+ * shows them as free while a push can wake the app (WakeState), and that Asterisk runs this module
+ * version's dialplan.
  */
 
 use MikoPBX\Common\Models\Sip;
@@ -35,6 +36,21 @@ try {
     // Extensions whose iPhone app a push can wake show as free (presence, BLF, queues), also once
     // their registration has run out.
     WakeState::refresh($extensions, (new PushSender())->isConfigured());
+
+    // MikoPBX doesn't always regenerate the dialplan when the module is updated, so Asterisk can keep
+    // running the old [sipphone-push] (the push, Do Not Disturb). Regenerate it then, from this fresh
+    // process, which has the new code. At most every 15 minutes.
+    if (method_exists(\MikoPBX\Core\Asterisk\Configs\ExtensionsConf::class, 'reload')
+        && !SipPhonePushConf::dialplanIsCurrent()) {
+        $stamp = sys_get_temp_dir() . '/sipphone-push-dialplan-reload';
+        $last = is_file($stamp) ? (int)file_get_contents($stamp) : 0;
+        if (time() - $last > 900) {
+            file_put_contents($stamp, (string)time());
+            SystemMessages::sysLogMsg(PushSender::LOG_TAG,
+                'Asterisk runs an older dialplan than this module version, regenerating the dialplan', LOG_WARNING);
+            \MikoPBX\Core\Asterisk\Configs\ExtensionsConf::reload();
+        }
+    }
 
     // Extensions that use the iPhone app should run without qualify and accept a 7-day registration
     // (see SipPhonePushConf), so they stay online while iOS suspends the app. Check what Asterisk is

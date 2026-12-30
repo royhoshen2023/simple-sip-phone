@@ -150,3 +150,6 @@ MikoPBX's system log (**System → System logs**, file `messages`) has lines tag
 - `Asterisk command failed: … Asterisk Manager …`: the app's API (Do Not Disturb, the extension list's
   free status) can't reach Asterisk's Manager on 127.0.0.1 with MikoPBX's internal login. `diagnose.php
   <extension>` shows **app API** under Do Not Disturb.
+- `Asterisk runs an older dialplan than this module version, regenerating the dialplan`: MikoPBX didn't
+  regenerate the dialplan after a module update; the module did it (at most every 15 minutes).
+  `diagnose.php` shows **Dialplan**.
