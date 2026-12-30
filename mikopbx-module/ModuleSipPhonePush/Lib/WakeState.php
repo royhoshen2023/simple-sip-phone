@@ -61,6 +61,12 @@ final class WakeState
             $want = !isset($withApp[$extension]) ? 'UNKNOWN' : ($failed === null ? 'NOT_INUSE' : 'UNAVAILABLE');
             $current = $states[$extension] ?? 'UNKNOWN';
             $ours = $db[self::OURS . "/{$extension}"] ?? null;
+            if ($ours === null && $want !== 'UNKNOWN' && $current === $want) {
+                // Already what this module sets, but its note is gone (an update can lose it): take the
+                // state back, so failed wakes, the API's free status and turning the module off work again.
+                self::cli('database put ' . self::FAMILY . ' ' . self::OURS . "/{$extension} {$want}");
+                continue;
+            }
             if (($current !== 'UNKNOWN' && $current !== $ours) || $current === $want) {
                 continue;   // someone else's state, or nothing to change
             }
@@ -92,14 +98,16 @@ final class WakeState
     public static function resetAll(): void
     {
         $states = self::customStates();
-        foreach (self::dbEntries() as $key => $value) {
+        $entries = self::dbEntries();
+        // Notes first, then states: a cron run in between then can't leave a state set with no note.
+        self::cli('database deltree ' . self::FAMILY);
+        foreach ($entries as $key => $value) {
             $extension = substr($key, strlen(self::OURS) + 1);
             if (str_starts_with($key, self::OURS . '/') && self::valid($extension)
                 && ($states[$extension] ?? null) === $value) {
                 self::cli("devstate change Custom:{$extension} UNKNOWN");
             }
         }
-        self::cli('database deltree ' . self::FAMILY);
     }
 
     /** For diagnose.php: what this module set for the extension, and why. */

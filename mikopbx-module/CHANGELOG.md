@@ -3,6 +3,14 @@
 Download a version from the [Releases page](https://github.com/royhoshen2023/sip-client-ios/releases/latest).
 Install it in MikoPBX under **Modules → Install from file**, then enable it. An update keeps its settings.
 
+## 1.8.2
+
+- **Free status survives a module update.** Updating the module could leave the iPhones shown as free
+  without the module's note that it set this, so it stopped managing them: the app's Extensions tab could
+  show them offline again once their registration ran out, and an unanswered push no longer showed them as
+  unavailable. The module now takes such a state back within a minute, and turning the module off can no
+  longer leave a state behind. `diagnose.php` shows "(set by this module: …)" again on the "shown as" line.
+
 ## 1.8.1
 
 - **The 7-day registration from 1.6.0 now takes effect.** The module didn't recognise extensions with a
