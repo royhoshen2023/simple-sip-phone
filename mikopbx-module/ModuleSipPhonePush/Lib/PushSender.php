@@ -230,7 +230,9 @@ class PushSender
         foreach ($records as $record) {
             $extensions[(string)$record->extension] = true;
         }
-        return array_keys($extensions);
+        // PHP turns a numeric key such as "201" into the integer 201, so cast back: callers compare
+        // with the extension as a string (SipPhonePushConf's strict in_array would never match).
+        return array_map('strval', array_keys($extensions));
     }
 
     public static function forgetToken(string $extension, string $token): void

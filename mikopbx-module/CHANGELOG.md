@@ -3,6 +3,14 @@
 Download a version from the [Releases page](https://github.com/royhoshen2023/sip-client-ios/releases/latest).
 Install it in MikoPBX under **Modules → Install from file**, then enable it. An update keeps its settings.
 
+## 1.8.1
+
+- **The 7-day registration from 1.6.0 now takes effect.** The module didn't recognise extensions with a
+  number-only name (such as 201) as iPhone-app extensions when it wrote the PJSIP settings, so Asterisk
+  kept its own limits: registrations capped at 2 hours and qualify every 60 seconds. It also reloaded PJSIP
+  every hour trying to apply them. Within an hour of updating, `diagnose.php` shows
+  `maximum_expiration=604800, qualify_frequency=0` for those extensions, and the hourly reloads stop.
+
 ## 1.8.0
 
 - **iPhones show as free while the app sleeps, whatever the app version.** An extension whose SipPhone app
