@@ -87,7 +87,7 @@ do not disturb, offline or disabled**. Tap the phone button to call one, pull do
   the PBX pushes changes immediately.
 - **iPhones with SipPhone** show as free while a push can wake them (module 1.8.0 or later), also when their
   registration has run out.
-- **Do not disturb** (purple) is shown for extensions that turned it on in the app (module 1.9.1 or later): the list
+- **Do not disturb** (purple) is shown for extensions that turned it on in the app (module 1.9.2 or later): the list
   says so, and live presence shows them busy.
 - The app finds the PBX web interface by itself on the SIP server's host: it tries `https://<SIP host>` (port 443),
   then `https://<SIP host>:4443`, and remembers the one that works. The web interface must be on one of these
@@ -109,7 +109,7 @@ recordings of their own calls** turned on in its settings (off by default), and 
 ## Do Not Disturb
 
 The **moon button** at the top of the Keypad turns Do Not Disturb on or off for the signed-in extension; while it's
-on, the Keypad's status reads **Do Not Disturb** in purple. Needs the Simple Sip Phone module 1.9.1 or later
+on, the Keypad's status reads **Do Not Disturb** in purple. Needs the Simple Sip Phone module 1.9.2 or later
 (without it the button is hidden). The state lives on the PBX (`GET`/`POST /pbxcore/api/sipphone/dnd`), so it holds
 while the app is closed, and the app reloads it when it opens or registers.
 

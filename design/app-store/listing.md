@@ -49,7 +49,7 @@ A FAMILIAR KEYPAD
 • Type an extension's number to see its name and live status before you call
 • Send tones during a call, for example to open a door station or use voice menus
 • Mute, speaker and hold controls. Hold also works from the Lock Screen and in CarPlay, and lets you answer a regular phone call without losing the SipPhone call
-• Do Not Disturb: tap the moon at the top of the keypad, and calls go to your voicemail or call forwarding instead, until you turn it off (needs the free Simple Sip Phone module 1.9 or later)
+• Do Not Disturb: tap the moon at the top of the keypad, and calls go to your voicemail or call forwarding instead, until you turn it off (needs the free Simple Sip Phone module 1.9.2 or later)
 
 LISTEN TO YOUR CALLS
 • The Recordings tab plays your PBX's recordings of the calls you made or answered
@@ -80,6 +80,15 @@ Simple Sip Phone is free software under the GNU GPL v3. The full source code, th
 sip,voip,pbx,softphone,extension,office phone,desk phone,business calls,intercom,blf,sip phone
 
 ## What's New
+
+**0.0.6** (build 55):
+```
+Do Not Disturb, and hold your calls.
+
+• Do Not Disturb: tap the moon at the top of the Keypad, and calls to your extension go to your voicemail or call forwarding instead of ringing, until you tap it again. Colleagues see you as "Do not disturb". Needs the free Simple Sip Phone module 1.9.2 or later on your MikoPBX.
+• Hold: a new Hold button on the call screen, also on the Lock Screen and in CarPlay. You can now answer a regular phone call during a SipPhone call and keep the SipPhone call on hold.
+• The TLS transport option is gone, as it didn't work reliably. Accounts that used it now use UDP.
+```
 
 **0.0.5** (build 52):
 ```

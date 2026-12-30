@@ -56,7 +56,7 @@ The module also adds `GET /pbxcore/api/sipphone/extensions`, which the app's **E
 extensions. It needs no API key. The caller signs in with HTTP Basic auth using its **own extension number and SIP
 password**, and disabled extensions are refused. Failed sign-ins are logged like web-interface failures, so
 fail2ban blocks brute-force attempts. Each entry returns `number`, `name`, `status` (Available, Unavailable or Disabled)
-and `dnd` (Do Not Disturb on, v1.9.1).
+and `dnd` (Do Not Disturb on, v1.9.2).
 
 ## Call recordings for the app (v1.7.0)
 
@@ -75,7 +75,7 @@ With **Let app users play recordings of their own calls** turned on (module sett
 
 Call recording must be on in MikoPBX (**General settings → Call recording**).
 
-## Do Not Disturb (v1.9.1)
+## Do Not Disturb (v1.9.2)
 
 The moon button on the app's **Keypad** (SipPhone 0.0.6 and later) turns Do Not Disturb on or off for the signed-in
 extension. While it's on:

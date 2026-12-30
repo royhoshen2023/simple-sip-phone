@@ -11,6 +11,7 @@ body{width:var(--W);height:var(--H);overflow:hidden;font-family:-apple-system,"S
 .status{height:54px;display:flex;justify-content:space-between;align-items:flex-end;padding:0 32px 8px 46px;font-weight:600;font-size:17px;position:relative;z-index:2}
 .sicons{display:flex;gap:6px;align-items:center}
 .reg{display:flex;justify-content:center;align-items:center;gap:6px;color:#8E8E93;font-size:12px;margin-top:8px}
+.reg .moon{display:inline-flex;margin-left:8px}
 .dot{display:inline-block;width:8px;height:8px;border-radius:50%}
 .dot.big{width:12px;height:12px;flex:none}
 .number{text-align:center;font-size:42px;margin-top:70px;height:60px}

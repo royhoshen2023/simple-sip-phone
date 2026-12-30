@@ -1,5 +1,5 @@
 import json, sys
-GREEN="#30D158"; RED="#FF453A"; ORANGE="#FF9F0A"; GRAY="#8E8E93"
+GREEN="#30D158"; RED="#FF453A"; ORANGE="#FF9F0A"; GRAY="#8E8E93"; PURPLE="#BF5AF2"
 def icon(name, color="currentColor", size=24):
     paths = {
      "keypad": "".join(f'<circle cx="{x}" cy="{y}" r="2.6" fill="{color}"/>' for y in (5,12,19) for x in (5,12,19)),
@@ -17,6 +17,7 @@ def icon(name, color="currentColor", size=24):
      "pausec": f'<circle cx="12" cy="12" r="11" fill="{color}"/><rect x="8.4" y="7.4" width="2.6" height="9.2" rx=".8" fill="#000"/><rect x="13" y="7.4" width="2.6" height="9.2" rx=".8" fill="#000"/>',
      "pause": f'<rect x="6" y="4" width="4.2" height="16" rx="1.2" fill="{color}"/><rect x="13.8" y="4" width="4.2" height="16" rx="1.2" fill="{color}"/>',
      "xc": f'<circle cx="12" cy="12" r="10" fill="{color}"/><path d="M8.5 8.5l7 7M15.5 8.5l-7 7" stroke="#1c1c1e" stroke-width="2.2" stroke-linecap="round"/>',
+     "moon": f'<path d="M20 14.6A8.4 8.4 0 0 1 9.4 4a8.4 8.4 0 1 0 10.6 10.6z" stroke="{color}" stroke-width="1.9" fill="none" stroke-linejoin="round"/>',
      "mic": f'<rect x="9" y="3" width="6" height="11" rx="3" fill="{color}"/><path d="M6 11a6 6 0 0012 0M12 17v4" stroke="{color}" stroke-width="2" fill="none" stroke-linecap="round"/>',
     }
     return f'<svg width="{size}" height="{size}" viewBox="0 0 24 24">{paths[name]}</svg>'
@@ -40,7 +41,7 @@ def keypad():
     keys=[("1",""),("2","ABC"),("3","DEF"),("4","GHI"),("5","JKL"),("6","MNO"),("7","PQRS"),("8","TUV"),("9","WXYZ"),("*",""),("0","+"),("#","")]
     grid=''.join(f'<div class="key"><b{" class=star" if d=="*" else ""}>{d}</b>{f"<i>{l}</i>" if l else ""}</div>' for d,l in keys)
     return f'''{STATUS}
-<div class="reg"><span class="dot" style="background:{GREEN}"></span>Registered</div>
+<div class="reg"><span class="dot" style="background:{GREEN}"></span>Registered<span class="moon">{icon("moon",GRAY,14)}</span></div>
 <div class="number">201</div>
 <div class="match"><span class="dot" style="background:{GREEN}"></span>Front Desk · Free</div>
 <div class="keys">{grid}</div>
@@ -49,7 +50,7 @@ def keypad():
 
 def extensions():
     rows=[("201","Front Desk",GREEN,"Free",False),("202","Sales",RED,"On a call",False),("203","Support",ORANGE,"Ringing",False),
-          ("204","Warehouse",GREEN,"Free",True),("205","Accounting",GREEN,"Free",False),("206","Manager",RED,"On a call",False),
+          ("204","Warehouse",GREEN,"Free",True),("205","Accounting",GREEN,"Free",False),("206","Manager",PURPLE,"Do not disturb",False),
           ("207","Reception 2",GRAY,"Offline",False),("208","Meeting Room",GREEN,"Free",False),("209","Workshop",RED,"On hold",False),
           ("210","Door Station",GREEN,"Free",False)]
     r=''.join(f'''<div class="row"><span class="dot big" style="background:{c}"></span><div class="rtext"><div><b>{n}</b> {nm}{' <span class="you">You</span>' if me else ''}</div><small>{st}</small></div>{"" if me else '<span class="rcall">'+icon("phone",GREEN,22)+'</span>'}</div>''' for n,nm,c,st,me in rows)
