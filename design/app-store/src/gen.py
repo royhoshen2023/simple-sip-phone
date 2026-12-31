@@ -39,13 +39,17 @@ def tabbar(sel):
         out += f'<div class="tab{" on" if on else ""}">{badge}{icon(ic,c,22)}<span style="color:{c}">{label}</span></div>'
     return out+'</div>'
 
-def keypad():
+def keypad(registered=True):
     keys=[("1",""),("2","ABC"),("3","DEF"),("4","GHI"),("5","JKL"),("6","MNO"),("7","PQRS"),("8","TUV"),("9","WXYZ"),("*",""),("0","+"),("#","")]
     grid=''.join(f'<div class="key"><b{" class=star" if d=="*" else ""}>{d}</b>{f"<i>{l}</i>" if l else ""}</div>' for d,l in keys)
-    return f'''{STATUS}
-<div class="reg"><span class="dot" style="background:{GREEN}"></span>Registered<span class="moon">{icon("moon",GRAY,14)}</span></div>
+    if not registered:   # a new install, before the account is set up (behind the setup sheet)
+        top = f'<div class="reg"><span class="dot" style="background:{GRAY}"></span>Not registered</div><div class="number"></div><div class="match"></div>'
+    else:
+        top = f'''<div class="reg"><span class="dot" style="background:{GREEN}"></span>Registered<span class="moon">{icon("moon",GRAY,14)}</span></div>
 <div class="number">201</div>
-<div class="match"><span class="dot" style="background:{GREEN}"></span>Front Desk · Free</div>
+<div class="match"><span class="dot" style="background:{GREEN}"></span>Front Desk · Free</div>'''
+    return f'''{STATUS}
+{top}
 <div class="keys">{grid}</div>
 <div class="callrow"><div class="ksp"></div><div class="call">{icon("phone","#fff",34)}</div><div class="ksp delk">{icon("del","#8E8E93",28)}</div></div>
 {tabbar(0)}'''
@@ -95,6 +99,17 @@ def incoming():
 <div class="incbtns"><div><div class="rb" style="background:{RED}">{icon("phonedown","#fff",38)}</div><span>Decline</span></div>
 <div><div class="rb" style="background:{GREEN}">{icon("phone","#fff",36)}</div><span>Accept</span></div></div>'''
 
+def setup():
+    """The sheet a setup link opens (SipPhone/Views/SetupLinkView.swift), over a new install's Keypad."""
+    def row(label, value): return f'<div class="frow between"><span>{label}</span><span class="ph">{value}</span></div>'
+    return f'''{keypad(registered=False)}<div class="dim"></div>
+<div class="sheet"><div class="grab"></div>
+<div class="sheetnav"><span class="navbtn">Cancel</span><b>Set up Simple Sip Phone</b><span></span></div>
+<div class="fhead">FROM YOUR PBX ADMINISTRATOR</div><div class="form">
+{row("Extension","115 · Reception")}{row("Server","pbx.example.com")}{row("Transport","UDP")}{row("Password","Included")}</div>
+<div class="ffoot">Once you're set up, you can delete the message with the link: it contains your password.</div>
+<div class="form" style="margin-top:22px"><div class="frow blue center"><b>Set up</b></div></div></div>'''
+
 SCREENS=[("1-incoming","Answer PBX calls<br>from the Lock Screen",incoming),
          ("2-extensions","See who's free,<br>ringing or on a call",extensions),
          ("3-recordings","Listen back to<br>your calls",recordings),
@@ -118,8 +133,13 @@ def web_page(body):
 :root{{--W:440px;--H:956px}}
 {CSS}{WEB_CSS}</style></head><body><div class="phone"><div class="screen"><div class="app">{body}</div></div><div class="island"></div></div></body></html>'''
 
+# Phones only the website shows, not the App Store.
+WEB_ONLY=[("7-setup",setup)]
+
 if sys.argv[1:] == ["web"]:
     for key,cap,fn in SCREENS:
+        open(f'web-{key}.html','w').write(web_page(fn()))
+    for key,fn in WEB_ONLY:
         open(f'web-{key}.html','w').write(web_page(fn()))
 else:
     for key,cap,fn in SCREENS:

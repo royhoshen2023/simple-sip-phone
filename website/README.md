@@ -33,7 +33,8 @@ the site on GitHub Pages: see [DEPLOY.md](../DEPLOY.md#the-website).
   ```
 
   Then convert each `web-*.png` to `website/assets/phones/<name>.webp` (WebP, quality 86) and delete the
-  generated `web-*` files.
+  generated `web-*` files. `7-setup` (the Set up sheet a setup link opens) is on the website only, not in the
+  App Store screenshots: it's in `WEB_ONLY` in gen.py.
 - **Link preview image:** `assets/og.jpg` (1200×630), from `og/og.html`: run `node website/og/render.js`, then
   save `website/og/og.png` as `assets/og.jpg` (JPEG, quality 88).
 - **App Store badge:** `assets/badges/` holds Apple's official "Download on the App Store" badges (black, and

@@ -1,11 +1,11 @@
-<!-- title: Get started | description: Sign in to Simple Sip Phone with your PBX extension in a minute, and learn the Keypad, Extensions, Recordings, Do Not Disturb, hold and CarPlay. -->
+<!-- title: Get started | description: Sign in to Simple Sip Phone with your PBX extension in a minute or with a setup link, and learn the Keypad, Extensions, Recordings, Do Not Disturb, hold and CarPlay. -->
 <section class="page-head">
   <div class="wrap">
     <p class="kicker">For iPhone users</p>
     <h1>Get started</h1>
     <p class="lead">Sign in once with your extension, and your iPhone rings like the phone on your desk.</p>
     <div class="jump">
-      <a href="#setup">Set up</a><a href="#permissions">Permissions</a><a href="#extensions">Extensions</a><a href="#keypad">Keypad and Do Not Disturb</a>
+      <a href="#setup">Set up</a><a href="#setup-link">Setup link</a><a href="#permissions">Permissions</a><a href="#extensions">Extensions</a><a href="#keypad">Keypad and Do Not Disturb</a>
       <a href="#calls">Calls and hold</a><a href="#recordings">Recordings</a><a href="#recents">Recents</a><a href="#carplay">CarPlay</a>
     </div>
   </div>
@@ -19,7 +19,7 @@
       <div class="step">
         <span class="who">Before you start</span>
         <h3>Ask your PBX administrator</h3>
-        <p>The easiest way: ask for a <strong>setup link</strong>, which fills everything in for you. Otherwise you need
+        <p>The easiest way: ask for a <a href="#setup-link"><strong>setup link</strong></a>, which fills everything in for you. Otherwise you need
           your extension number, its SIP password, the PBX's address (a name such as pbx.example.com, or an IP address),
           and whether to use UDP or TCP. UDP is the usual choice.</p>
       </div>
@@ -32,7 +32,7 @@
       <div class="step">
         <span class="who">Setup link or Account tab</span>
         <h3>Sign in</h3>
-        <p>Tap the setup link and then <strong>Set up</strong>. Or, in the Account tab, enter your extension, password and
+        <p>Tap the <a href="#setup-link">setup link</a> and then <strong>Set up</strong>. Or, in the Account tab, enter your extension, password and
           server, choose the transport, and tap <strong>Save &amp; register</strong>.
           The status at the top of the Keypad turns green and reads <strong>Registered</strong>.</p>
       </div>
@@ -49,7 +49,30 @@
   </div>
 </section>
 
-<section class="section alt" id="permissions">
+<section class="section alt" id="setup-link">
+  <div class="wrap">
+    <div class="split">
+      <div>
+        <h2>Set up with a link</h2>
+        <p>Your administrator can make a <strong>setup link</strong> for your extension on MikoPBX and send it to you by
+          Messages, WhatsApp or email, or show it to you as a QR code. It fills in your account for you.</p>
+        <ol>
+          <li>Install Simple Sip Phone 0.0.7 or later from the <a href="{{app_store}}">App Store</a>.</li>
+          <li>Tap the link, or scan the QR code with the iPhone's Camera. The app opens.</li>
+          <li>Check your extension and server, and tap <strong>Set up</strong>. The Keypad turns green and reads
+            <strong>Registered</strong>.</li>
+        </ol>
+        <p><strong>No app yet?</strong> The link opens a page on this website with the App Store badge. Install the app,
+          then tap the link again.</p>
+        <p class="callout">The link contains your SIP password. Once you're set up, delete the message, and don't forward it
+          to anyone.</p>
+      </div>
+      <div class="split-img"><img src="{{root}}assets/phones/7-setup.webp" alt="The Set up sheet showing the extension, server and transport from a setup link" width="352" height="764" loading="lazy"></div>
+    </div>
+  </div>
+</section>
+
+<section class="section" id="permissions">
   <div class="wrap">
     <h2>What the app asks to use</h2>
     <p class="section-lead">The app asks the first time it needs each one. You can change them later in the iPhone's Settings → SipPhone.</p>
@@ -67,7 +90,7 @@
   </div>
 </section>
 
-<section class="section">
+<section class="section alt">
   <div class="wrap">
     <div class="split" id="extensions">
       <div>
@@ -150,7 +173,7 @@
   </div>
 </section>
 
-<section class="section alt sub-cta">
+<section class="section sub-cta">
   <div class="wrap">
     <p class="more">Something not working? <a href="{{root}}support/">See Help &amp; support →</a></p>
   </div>
