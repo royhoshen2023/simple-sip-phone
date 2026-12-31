@@ -19,6 +19,11 @@ the site on GitHub Pages: see [DEPLOY.md](../DEPLOY.md#the-website).
 - **Pages:** `pages/*.html`. Each starts with `<!-- title: ... | description: ... -->`. Write links as
   `{{root}}get-started/` so they work at any address. Other placeholders: `{{app_store}}`, `{{module_url}}`,
   `{{repo}}` and `{{issues_url}}`, set in `SITE` at the top of `build.py`.
+- **Setup links:** `setup/` (`pages/setup.html` and `assets/setup.js`) is where a setup link from the
+  MikoPBX module lands when it can't open the app. It shows the account from the link's `#` part, never
+  the password, and isn't in the menu or the sitemap. `well-known/apple-app-site-association` is served at
+  `/.well-known/` and tells iPhones that the app (team XPW47L5J64) opens `/setup/` links; `check.py`
+  checks it. The app reads the same link format in `SipPhone/SIP/SetupLink.swift`.
 - **Style:** `assets/site.css`, with light and dark mode. The colours match the app icon and the App Store screenshots.
 - **Phone images:** `assets/phones/*.webp` come from the App Store screenshot generator. After changing a
   screen in `design/app-store/src/gen.py`:

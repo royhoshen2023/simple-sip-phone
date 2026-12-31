@@ -1,0 +1,54 @@
+<!-- title: Set up Simple Sip Phone | description: Your PBX administrator sent you a link that sets up Simple Sip Phone on your iPhone in one tap. -->
+<section class="page-head">
+  <div class="wrap">
+    <p class="kicker">Setup link</p>
+    <h1>Set up Simple Sip Phone</h1>
+    <p class="lead">Your PBX administrator sent you this link. On an iPhone with the app, it opens the app with your account filled in.</p>
+  </div>
+</section>
+
+<section class="section" id="steps">
+  <div class="wrap">
+    <h2>Seeing this page instead of the app?</h2>
+    <p class="section-lead">The app isn't installed yet, or the link was opened on a computer.</p>
+    <div class="steps">
+      <div class="step">
+        <span class="who">On your iPhone</span>
+        <h3>Get the app</h3>
+        <p>Simple Sip Phone is free on the <a href="{{app_store}}">App Store</a>, for iPhone with iOS 16 or later.</p>
+        {{get_app}}
+      </div>
+      <div class="step">
+        <span class="who">Messages, WhatsApp or Mail</span>
+        <h3>Tap the link again</h3>
+        <p>Go back to the message with the link and tap it once more. This time it opens Simple Sip Phone.</p>
+      </div>
+      <div class="step">
+        <span class="who">In the app</span>
+        <h3>Tap Set up</h3>
+        <p>Check the extension and server it shows, and tap <strong>Set up</strong>. The app registers, and the status turns
+          green and reads <strong>Registered</strong>.</p>
+      </div>
+    </div>
+
+    <div class="setup-card" id="setup-details" hidden>
+      <h3>This link sets up</h3>
+      <dl>
+        <dt>Extension</dt><dd id="setup-extension"></dd>
+        <dt>Server</dt><dd id="setup-server"></dd>
+        <dt>Transport</dt><dd id="setup-transport"></dd>
+        <dt>Password</dt><dd id="setup-password"></dd>
+      </dl>
+      <p>Already have the app and it didn't open?</p>
+      <a class="button small" id="setup-open" href="simplesipphone://setup">Open in Simple Sip Phone</a>
+    </div>
+    <p class="callout" id="setup-empty" hidden><strong>This link has no account details.</strong> It may have been cut
+      short when it was copied. Ask your administrator to send it again.</p>
+
+    <p class="callout"><strong>Your details stay with you.</strong> Everything after the <code>#</code> in the link stays in
+      your browser and in the app: it is never sent to this website. On a computer? Open the link on your iPhone instead,
+      or scan the QR code your administrator shows you with the iPhone's Camera. No setup link? Type your details in the
+      app's <strong>Account</strong> tab: see <a href="{{root}}get-started/#setup">Get started</a>.</p>
+  </div>
+</section>
+<script src="{{root}}assets/setup.js" defer></script>

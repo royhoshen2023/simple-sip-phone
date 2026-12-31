@@ -7,7 +7,7 @@
       closed. It also gives the app the extension list, call recordings and Do Not Disturb.</p>
     <div class="jump">
       <a href="{{module_url}}">Download the latest module</a><a href="#requirements">Requirements</a><a href="#install">Install</a>
-      <a href="#settings">Settings</a><a href="#troubleshooting">Troubleshooting</a>
+      <a href="#setup-links">Setup links</a><a href="#settings">Settings</a><a href="#troubleshooting">Troubleshooting</a>
     </div>
   </div>
 </section>
@@ -100,7 +100,27 @@
   </div>
 </section>
 
-<section class="section alt" id="settings">
+<section class="section alt" id="setup-links">
+  <div class="wrap prose">
+    <h2>Set up phones with a link</h2>
+    <p>Instead of reading out the extension, password and server, send each user a link that sets up the app for them
+      (module 1.11.0 and app 0.0.7 or later).</p>
+    <ol>
+      <li>On the module's page, under <strong>Set up a phone with a link</strong>, choose the extension.</li>
+      <li>Check <strong>Address phones use for SIP</strong>: the name or IP address the iPhone reaches the PBX at, with
+        <code>:port</code> if it isn't 5060. Choose UDP or TCP.</li>
+      <li>Click <strong>Make link</strong>, then copy the message into Messages, WhatsApp or an email. In person, the user
+        can scan the QR code with the iPhone's Camera instead.</li>
+    </ol>
+    <p>Tapping the link opens Simple Sip Phone with the account filled in, and one tap on <strong>Set up</strong> registers
+      it. Without the app, the link opens a page with the App Store badge: after installing, the user taps the link again.</p>
+    <p class="callout"><strong>The link contains the extension's SIP password.</strong> Anyone who has the message, a
+      forward of it or a chat backup can sign in as that extension, so send it only to the person who uses it. To stop a
+      link from working, change the extension's SIP password in MikoPBX.</p>
+  </div>
+</section>
+
+<section class="section" id="settings">
   <div class="wrap prose">
     <h2>Settings</h2>
     <p>On the module's page in MikoPBX (<strong>Modules → Simple Sip Phone</strong>):</p>
@@ -127,7 +147,7 @@
   </div>
 </section>
 
-<section class="section" id="troubleshooting">
+<section class="section alt" id="troubleshooting">
   <div class="wrap prose">
     <h2>Troubleshooting</h2>
     <p>The module's diagnostics show what it sees, and can send a test push. Connect to the PBX over SSH (MikoPBX accepts SSH

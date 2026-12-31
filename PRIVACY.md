@@ -13,6 +13,9 @@ calling is encrypted before it leaves your PBX, so the relay can't read it (see 
 The app stores these on your device only:
 
 - **Your SIP account settings:** extension number, PBX address and transport. Your **SIP password** is kept in the iPhone's Keychain.
+  If your administrator sends you a **setup link**, it holds these same details, password included. Tapping it
+  hands them straight to the app on your iPhone; the app doesn't send the link anywhere. Like any message with a
+  password in it, delete it once you're set up.
 - **Your call history** (Recents): number, name, time, length and outcome of each call.
 - **The extension list** last downloaded from your PBX, so the Extensions tab opens quickly.
 - **Call recordings you play** in the Recordings tab, kept in the app's cache so they play again
@@ -88,7 +91,9 @@ never asks for or uses the camera.
 ## This website
 
 The Simple Sip Phone website uses no cookies, analytics or tracking, and loads nothing from
-other sites. It is hosted on GitHub Pages: GitHub, as the host, may log visitors' IP addresses
+other sites. If a setup link opens its setup page (because the app isn't installed yet), the
+account details in the link, everything after the `#`, stay in your browser: browsers never
+send that part of a link to the website, and the page never shows the password. It is hosted on GitHub Pages: GitHub, as the host, may log visitors' IP addresses
 for security, under the [GitHub Privacy Statement](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement).
 
 ## Children

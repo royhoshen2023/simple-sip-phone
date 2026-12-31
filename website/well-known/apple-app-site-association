@@ -1,0 +1,13 @@
+{
+  "applinks": {
+    "details": [
+      {
+        "appIDs": ["XPW47L5J64.com.royhoshen2023.sipphone"],
+        "components": [
+          { "/": "/setup", "comment": "Setup links made by the Simple Sip Phone module for MikoPBX" },
+          { "/": "/setup/*", "comment": "Setup links made by the Simple Sip Phone module for MikoPBX" }
+        ]
+      }
+    ]
+  }
+}

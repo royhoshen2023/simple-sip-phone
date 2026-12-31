@@ -10,6 +10,9 @@ description:
 
     <!-- title: Get started | description: How to sign in ... -->
 
+setup/ is where a setup link from the MikoPBX module lands when it can't open the app, and
+well-known/apple-app-site-association tells iPhones that the app opens those links.
+
 Two pages are made from the repository's own documents, so the site never drifts from them:
 Privacy from PRIVACY.md, and What's new from the What's New texts in design/app-store/listing.md
 and mikopbx-module/CHANGELOG.md.
@@ -118,7 +121,7 @@ def layout(page: dict, body: str, root: str, base_url: str) -> str:
                     f'<meta property="og:url" content="{url}">\n'
                     f'<meta property="og:image" content="{base_url}/assets/og.jpg">\n'
                     f'<meta name="twitter:card" content="summary_large_image">\n')
-    robots = '<meta name="robots" content="noindex">\n' if key == "404" else ""
+    robots = '<meta name="robots" content="noindex">\n' if page.get("noindex") else ""
     # Safari on iPhone shows its App Store banner at the top of the page.
     app_id = re.search(r"/id(\d+)", SITE["app_store_url"])
     if app_id:
@@ -314,7 +317,9 @@ PAGES = [
     {"key": "privacy", "address": "privacy/", "source": privacy_page,
      "title": "Privacy Policy", "description": "What Simple Sip Phone stores, what it sends and to whom: only to your own PBX, Apple, and an optional encrypted push relay."},
     {"key": "open-source", "address": "open-source/", "source": "open-source.html"},
-    {"key": "404", "address": "404.html", "source": not_found_page,
+    # Where a setup link from the module lands when it doesn't open the app. Not in the menu or the sitemap.
+    {"key": "setup", "address": "setup/", "source": "setup.html", "noindex": True},
+    {"key": "404", "address": "404.html", "source": not_found_page, "noindex": True,
      "title": "Page not found", "description": "This page doesn't exist."},
 ]
 
@@ -327,6 +332,9 @@ def build(base_url: str) -> None:
         shutil.rmtree(OUT)
     shutil.copytree(HERE / "assets", OUT / "assets")
     shutil.copy(REPO / "design" / "AppIcon.svg", OUT / "assets" / "icon.svg")
+    # Apple's file naming the app that opens setup/ links (universal links). Kept in well-known/ so the
+    # workflow's website/** filter sees changes; served at /.well-known/.
+    shutil.copytree(HERE / "well-known", OUT / ".well-known")
 
     for page in PAGES:
         source = page["source"]
@@ -353,7 +361,7 @@ def build(base_url: str) -> None:
         print(f"  {address or '/'}")
 
     if base_url:
-        urls = "".join(f"  <url><loc>{base_url}/{p['address']}</loc></url>\n" for p in PAGES if p["key"] != "404")
+        urls = "".join(f"  <url><loc>{base_url}/{p['address']}</loc></url>\n" for p in PAGES if not p.get("noindex"))
         (OUT / "sitemap.xml").write_text(
             f'<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n{urls}</urlset>\n',
             encoding="utf-8")

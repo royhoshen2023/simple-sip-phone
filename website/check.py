@@ -2,7 +2,8 @@
 """Checks the built site in website/_site/ and fails if something is wrong:
 
 - every link and image inside the site points to a file that exists, and every #anchor to an id on that page;
-- nothing is loaded from other sites (images, scripts, styles), so visitors' browsers contact only this site.
+- nothing is loaded from other sites (images, scripts, styles), so visitors' browsers contact only this site;
+- .well-known/apple-app-site-association is valid JSON that names an app for the setup/ page, which exists.
 
     python3 website/build.py && python3 website/check.py
     python3 website/check.py --base-path /sip-client-ios    # when built with a --base-url that has a path
@@ -11,6 +12,7 @@ Links to other sites are listed but not fetched.
 """
 import argparse
 import html
+import json
 import re
 import sys
 from pathlib import Path
@@ -63,6 +65,17 @@ def main() -> int:
                 problems.append(f"{name}: {url} points to a missing file")
             elif anchor and target.suffix == ".html" and anchor not in ids.get(target, set()):
                 problems.append(f"{name}: {url} points to a missing #{anchor}")
+
+    # Setup links from the MikoPBX module open the app only if Apple's file names it for setup/.
+    aasa = ".well-known/apple-app-site-association"
+    try:
+        details = json.loads((SITE / aasa).read_text(encoding="utf-8"))["applinks"]["details"]
+        if not any(d.get("appIDs") and "/setup/*" in [c.get("/") for c in d.get("components", [])] for d in details):
+            problems.append(f"{aasa}: no app is named for /setup/*")
+    except (OSError, ValueError, KeyError, TypeError, AttributeError) as error:
+        problems.append(f"{aasa}: {error!r}")
+    if not (SITE / "setup" / "index.html").exists():
+        problems.append("setup/: the page setup links land on is missing")
 
     print(f"Checked {len(pages)} pages. Links to other sites: {len(outside)}")
     for url in sorted(outside):
