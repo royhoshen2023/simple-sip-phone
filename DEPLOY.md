@@ -33,6 +33,8 @@ Check this list when preparing each new version; remove an item once it's done.
 - 0.0.8: put the Focus fix in What's New, e.g. "A call that a Focus such as Driving doesn't let ring now
   goes to your voicemail or call forwarding, and shows as a missed call, instead of a banner in CarPlay
   that couldn't answer it."
+  Also: "When the PBX refuses your network (Failed: Forbidden), the Account tab now says why and what
+  your administrator can do. The app now names itself to the PBX (SipPhone and its version)."
 
 ## Upload a build (every release)
 

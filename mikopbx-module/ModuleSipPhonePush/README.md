@@ -194,3 +194,18 @@ MikoPBX's system log (**System → System logs**, file `messages`) has lines tag
 - `Asterisk runs an older dialplan than this module version, regenerating the dialplan`: MikoPBX didn't
   regenerate the dialplan after a module update; the module did it (at most every 15 minutes).
   `diagnose.php` shows **Dialplan**.
+
+**The app says "Failed: Forbidden"** (SIP 403, answered before any password challenge). Asterisk refuses
+the address the phone's REGISTER comes from, so a new password won't help:
+- **Find the address and the ACL** in Asterisk's log (**System → System logs**, file `asterisk/messages`,
+  or `grep -h "pass ACL" /storage/usbdisk1/mikopbx/log/asterisk/messages | tail -5`). On mobile data the
+  address is the carrier's public address, not the `10.x` one the app's own log shows.
+- **ACL `acl_fail2ban`:** MikoPBX's intrusion protection banned the address. Unban it under **Network and
+  Firewall → Intrusion protection** (or `fail2ban-client unban <address>`). Failed SIP sign-ins cause bans,
+  and so do failed sign-ins to the app's API (a wrong SIP password in the app). While an address is banned,
+  each refused attempt counts as another failure, so a phone that keeps retrying can stay banned.
+  `grep -h "<address>" /storage/usbdisk1/mikopbx/log/asterisk/security_log | head` shows what started it.
+- **Any other ACL:** the extension's network filter, or a **Network firewall** rule (in Docker, MikoPBX
+  applies these as Asterisk ACLs too), doesn't allow that network.
+- **Prevent it:** add the office network (e.g. `192.168.4.0/24`) to Intrusion protection's whitelist. Don't
+  whitelist mobile carriers' addresses: they change, and many other customers share them.

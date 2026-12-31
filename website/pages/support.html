@@ -44,6 +44,14 @@
           reachable from the internet or over a VPN.</p>
       </details>
       <details>
+        <summary>The app says "Failed: Forbidden"</summary>
+        <p>The PBX refuses the network your iPhone is on, before it even checks the password, so changing the password won't
+          help. Usually its intrusion protection blocked the address after failed sign-ins, for example while a wrong password was
+          saved in the app. Or the extension only accepts some networks, such as the office Wi-Fi. Ask your administrator to unblock
+          the address (in MikoPBX: Network and Firewall, then Intrusion protection) or to allow your network, then tap
+          Save &amp; register. Until then, the office Wi-Fi may still work.</p>
+      </details>
+      <details>
         <summary>Can I answer a regular phone call during a Simple Sip Phone call?</summary>
         <p>Yes. iOS offers Hold &amp; Accept: the Simple Sip Phone call goes on hold while you take the other call, and you can
           resume it afterwards.</p>

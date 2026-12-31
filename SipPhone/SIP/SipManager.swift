@@ -20,6 +20,8 @@ final class SipManager: ObservableObject {
     static let shared = SipManager()
 
     @Published private(set) var registrationText = "Not registered"
+    /// What to do about a failed registration, when the PBX's answer says more than its one-word reason.
+    @Published private(set) var registrationHint: String?
     @Published private(set) var isRegistered = false
     @Published private(set) var phase: CallPhase = .idle
     @Published private(set) var remoteParty = ""
@@ -56,6 +58,9 @@ final class SipManager: ObservableObject {
         LoggingService.Instance.logLevel = .Warning
         #endif
         core = try! Factory.Instance.createCore(configPath: "", factoryConfigPath: "", systemContext: nil)
+        // "SipPhone/0.0.8 (iOS)" instead of "Unknown", so the PBX's logs and registrations show which phone this is.
+        let version = (Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String) ?? "0"
+        core.setUserAgent(name: "SipPhone", version: "\(version) (iOS)")
 
         // CallKit owns the audio session; linphone only (de)activates it when told to.
         core.callkitEnabled = CallKitManager.isAvailable   // false in the Simulator: linphone rings and manages audio itself
@@ -76,8 +81,9 @@ final class SipManager: ObservableObject {
             onCallStateChanged: { [weak self] _, call, state, message in
                 self?.handle(call: call, state: state, message: message)
             },
-            onAccountRegistrationStateChanged: { [weak self] _, _, state, message in
-                self?.handleRegistration(state: state, message: message)
+            onAccountRegistrationStateChanged: { [weak self] _, account, state, message in
+                self?.handleRegistration(state: state, message: message,
+                                         forbidden: state == .Failed && account.error == .Forbidden)
             }
         )
         core.addDelegate(delegate: coreDelegate)
@@ -207,7 +213,7 @@ final class SipManager: ObservableObject {
         }
         core.clearAllAuthInfo()
         if !removeOnly {
-            isRegistered = false; registrationText = "Not registered"
+            isRegistered = false; registrationText = "Not registered"; registrationHint = nil
             // Signed out: the call recordings downloaded for this account go too.
             RecordingPlayer.shared.stop()
             RecordingsStore.shared.clear()
@@ -216,9 +222,14 @@ final class SipManager: ObservableObject {
         }
     }
 
-    private func handleRegistration(state: RegistrationState, message: String) {
+    private func handleRegistration(state: RegistrationState, message: String, forbidden: Bool) {
         DispatchQueue.main.async {
             self.isRegistered = state == .Ok
+            // 403 before any password challenge: the PBX refuses this phone's network address (MikoPBX's
+            // intrusion protection, i.e. fail2ban, or a network filter), so a new password won't help.
+            if state != .Progress && state != .Refreshing {
+                self.registrationHint = forbidden ? Self.forbiddenHint : nil
+            }
             switch state {
             case .Ok: self.registrationText = "Registered"
             case .Progress, .Refreshing: self.registrationText = "Registering…"
@@ -331,6 +342,11 @@ final class SipManager: ObservableObject {
     }
 
     func answer() { callKit.requestAnswer() }
+
+    static let forbiddenHint = "The PBX refuses this iPhone's network address, before it even checks the password. "
+        + "This usually means its intrusion protection blocked the address after failed sign-ins, or the extension "
+        + "only accepts some networks. Ask your administrator to unblock it (in MikoPBX: Network and Firewall → "
+        + "Intrusion protection) or to allow your network, then tap Save & register."
 
     private static func describe(_ code: Int) -> String {
         switch code {
