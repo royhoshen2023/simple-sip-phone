@@ -95,6 +95,22 @@ git push origin :refs/tags/module-vX.Y.Z
 git tag -f module-vX.Y.Z && git push origin module-vX.Y.Z
 ```
 
+## The website
+
+The site in `website/` is published on GitHub Pages by the **Website** workflow
+(`.github/workflows/website.yml`). It runs on each push to `main` that changes the site, `PRIVACY.md`,
+the module's `CHANGELOG.md` or the What's New texts in `design/app-store/listing.md`, so a new
+version's notes appear on the site once they're committed. It builds the pages, checks every link,
+and fails without publishing if one is broken. Run it by hand from **Actions → Website → Run workflow**.
+
+Once, before the first run: **Settings → Pages → Build and deployment → Source: GitHub Actions**.
+
+The App Store listing points to the site: **Support URL** `…/support/`, **Marketing URL** the home
+page, and **Privacy Policy URL** `…/privacy/`. Keep those pages at those addresses.
+
+When the App Store link is known, put it in `app_store_url` at the top of `website/build.py`: every
+"Get the app" button then opens the App Store.
+
 ## Private distribution to a company
 
 If the app is only for one organisation's staff, an **Unlisted App** (request it from Apple after a normal review) or **Custom App** via Apple Business Manager keeps it out of search. Both still go through App Review.
@@ -102,3 +118,8 @@ If the app is only for one organisation's staff, an **Unlisted App** (request it
 ## Automating it (optional)
 
 Xcode Cloud can archive and upload to TestFlight on every push to `main`: `ci_scripts/ci_post_clone.sh` already generates the project. In the workflow, set the environment variable `DEVELOPMENT_TEAM` to your Team ID and add a **TestFlight Internal Testing** post-action.
+
+Set the workflow's **Start Conditions → Branch Changes → Files and Folders** to `SipPhone`,
+`project.yml`, `Config` and `ci_scripts`, so commits that only change the website, the module or the
+docs don't build the app. Don't use `[ci skip]` for those instead: GitHub Actions also skips such
+commits, so the website wouldn't update.

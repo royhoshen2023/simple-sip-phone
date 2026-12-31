@@ -1,0 +1,164 @@
+<!-- title: The free MikoPBX module | description: The free Simple Sip Phone module for MikoPBX rings iPhones even when the app is closed, and gives the app the extension list, call recordings and Do Not Disturb. Install, settings and troubleshooting. -->
+<section class="page-head">
+  <div class="wrap">
+    <p class="kicker">For PBX administrators</p>
+    <h1>The free MikoPBX module</h1>
+    <p class="lead">Install it once, and every iPhone with Simple Sip Phone rings for its extension, even when the app is
+      closed. It also gives the app the extension list, call recordings and Do Not Disturb.</p>
+    <div class="jump">
+      <a href="{{module_url}}">Download the latest module</a><a href="#requirements">Requirements</a><a href="#install">Install</a>
+      <a href="#settings">Settings</a><a href="#troubleshooting">Troubleshooting</a>
+    </div>
+  </div>
+</section>
+
+<section class="section" id="adds">
+  <div class="wrap">
+    <h2>What it adds</h2>
+    <p class="section-lead">Extensions without the app aren't affected: no push, no wait, nothing changes for them.</p>
+    <div class="features three">
+      <article class="feature">
+        <div class="feature-icon"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg></div>
+        <h3>Rings while the app is closed</h3>
+        <p>When an extension with the app is called, the module wakes its iPhone with a push, plays ringing to the caller, and
+          waits until the phone registers again (20 seconds at most by default). Then MikoPBX dials it as usual.</p>
+      </article>
+      <article class="feature">
+        <div class="feature-icon"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4.5" y="10.5" width="15" height="10.5" rx="2.5"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/></svg></div>
+        <h3>No Apple account needed</h3>
+        <p>Pushes go through the free Simple Sip Phone relay. The caller's name and number are encrypted with the extension's
+          SIP password first, so the relay can't read them. Built the app yourself? Use your own Apple key instead.</p>
+      </article>
+      <article class="feature">
+        <div class="feature-icon"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M8 12.5l2.7 2.7L16 9.8"/></svg></div>
+        <h3>Online while the app sleeps</h3>
+        <p>iPhones stay registered for up to 7 days, and show as free on the Extensions tab, on desk phones' BLF and in queues,
+          as long as a push can wake them.</p>
+      </article>
+      <article class="feature">
+        <div class="feature-icon"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.6 3.3-5.5 6.5-5.5s5.9 1.9 6.5 5.5"/><circle cx="18.5" cy="9" r="2.2" fill="#fff" stroke="none"/></svg></div>
+        <h3>The extension list</h3>
+        <p>The app's Extensions tab lists every extension with live status. The app signs in with its own extension and SIP
+          password, so there's no API key to hand out.</p>
+      </article>
+      <article class="feature">
+        <div class="feature-icon"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round"><path d="M3 10v4M7 7v10M11 4v16M15 8v8M19 6v12"/></svg></div>
+        <h3>Call recordings</h3>
+        <p>Each user hears only the recordings of their own calls. Off by default: turn it on for all extensions, only some,
+          or all except some.</p>
+      </article>
+      <article class="feature">
+        <div class="feature-icon"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg></div>
+        <h3>Do Not Disturb</h3>
+        <p>The moon in the app sends calls to the extension's "on busy" forwarding, such as voicemail, or callers hear busy.
+          Desk phones and colleagues see the extension as busy.</p>
+      </article>
+    </div>
+  </div>
+</section>
+
+<section class="section alt" id="requirements">
+  <div class="wrap prose">
+    <h2>Requirements</h2>
+    <ul>
+      <li><strong>MikoPBX 2024.1 or later.</strong></li>
+      <li><strong>The iPhones reach the PBX:</strong> SIP (port 5060, UDP or TCP) and the RTP audio ports, on your network, over
+        a VPN, or from the internet. From the internet, MikoPBX's external address must be your real public IP address or a
+        DNS-only host name, not one behind a proxy such as Cloudflare's.</li>
+      <li><strong>The web interface on port 443 or 4443</strong>, with the <strong>WEB</strong> service allowed in MikoPBX's
+        firewall for the phones' networks. The app uses it for the extension list, recordings and Do Not Disturb. It finds it
+        by itself on the SIP server's address, and accepts a self-signed certificate there.</li>
+      <li><strong>Outgoing HTTPS</strong> (port 443) from the PBX to <code>push.hkb57.link</code>, the push relay.</li>
+    </ul>
+  </div>
+</section>
+
+<section class="section" id="install">
+  <div class="wrap">
+    <h2>Install</h2>
+    <p class="section-lead">An update installs the same way and keeps the module's settings.</p>
+    <div class="steps four">
+      <div class="step">
+        <h3>Download</h3>
+        <p>Get <code>ModuleSipPhonePush-&lt;version&gt;.zip</code> from the <a href="{{module_url}}">latest release</a>.</p>
+      </div>
+      <div class="step">
+        <h3>Install</h3>
+        <p>In MikoPBX, open <strong>Modules → Install from file</strong>, upload the zip, then enable the module.</p>
+      </div>
+      <div class="step">
+        <h3>Check the settings</h3>
+        <p><strong>Send pushes via</strong> is already the SipPhone push relay: nothing to enter. Turn on recordings if you
+          want them.</p>
+      </div>
+      <div class="step">
+        <h3>Sign in on an iPhone</h3>
+        <p>Within a minute the iPhone appears under <strong>Devices with push enabled</strong> on the module's page. Call it
+          with the app closed to try it.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="section alt" id="settings">
+  <div class="wrap prose">
+    <h2>Settings</h2>
+    <p>On the module's page in MikoPBX (<strong>Modules → Simple Sip Phone</strong>):</p>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Setting</th><th>What it does</th></tr></thead>
+        <tbody>
+          <tr><td>Send pushes via</td><td><strong>SipPhone push relay</strong> (the default, for the App Store app), or
+            <strong>This PBX, with my own Apple APNs key</strong>: only for your own build of the app, with your Team ID, Key ID
+            and <code>.p8</code> key.</td></tr>
+          <tr><td>Relay address</td><td>Leave it empty for the default relay.</td></tr>
+          <tr><td>Seconds to wait</td><td>How long a call waits for the woken iPhone to register before MikoPBX dials it: 3 to
+            30 seconds, 20 by default.</td></tr>
+          <tr><td>Let app users play recordings of their own calls</td><td>Off by default. Fills the app's Recordings tab with
+            the recordings of each user's own calls. Needs call recording on in MikoPBX (<strong>General settings → Call
+            recording</strong>).</td></tr>
+          <tr><td>Which extensions</td><td>Who gets recordings: <strong>All extensions</strong>, <strong>Only the extensions
+            chosen below</strong>, or <strong>All extensions except the ones chosen below</strong> (module 1.10.0 and later).</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>Do Not Disturb has no setting: users switch it in the app. Calls then follow the extension's <strong>"on busy"</strong>
+      forwarding, so give extensions a voicemail or forwarding for busy calls.</p>
+  </div>
+</section>
+
+<section class="section" id="troubleshooting">
+  <div class="wrap prose">
+    <h2>Troubleshooting</h2>
+    <p>The module's diagnostics show what it sees, and can send a test push. Connect to the PBX over SSH (MikoPBX accepts SSH
+      keys only: add yours under <strong>System → General settings → SSH</strong>), choose the Console shell in MikoPBX's
+      menu, and run:</p>
+<pre><code>d=$(dirname "$(find /storage /offload -path '*ModuleSipPhonePush/bin/diagnose.php' 2>/dev/null | head -1)")
+php -f $d/diagnose.php 201          # overview, plus extension 201
+php -f $d/diagnose.php 201 push     # test push: the iPhone rings for about 25 seconds
+php -f $d/diagnose.php 201 reload   # regenerate pjsip.conf and the dialplan</code></pre>
+    <p>It shows how pushes are sent and whether the relay is reachable, whether Asterisk runs the module's current dialplan,
+      every extension with a push token, and for the extension you name: its Do Not Disturb, recordings access and live
+      registrations.</p>
+    <h3>Messages in the system log</h3>
+    <p>In <strong>System → System logs</strong> (file <code>messages</code>), the module's lines are tagged
+      <code>ModuleSipPhonePush</code>:</p>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Message</th><th>Meaning</th></tr></thead>
+        <tbody>
+          <tr><td><code>push relay unreachable</code></td><td>The PBX can't reach the relay over HTTPS (outgoing port 443).</td></tr>
+          <tr><td><code>TooManyRequests</code></td><td>The relay's limit per phone or per PBX was reached.</td></tr>
+          <tr><td><code>has no SIP password to encrypt the push with</code></td><td>Give the extension a SIP password.</td></tr>
+          <tr><td><code>BadDeviceToken</code></td><td>With your own key: the app's build type and the Apple push environment don't
+            match. Xcode builds use the sandbox; TestFlight and App Store builds use production.</td></tr>
+          <tr><td><code>Asterisk command failed</code></td><td>The app's requests (Do Not Disturb, free status) can't reach
+            Asterisk's Manager on 127.0.0.1. The diagnostics show <strong>app API</strong>.</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>Everything else, including how it works inside, is in the
+      <a href="{{repo}}/blob/main/mikopbx-module/ModuleSipPhonePush/README.md">module's full documentation</a>. What changed in
+      each version: <a href="{{root}}whats-new/#module">What's new</a>.</p>
+  </div>
+</section>

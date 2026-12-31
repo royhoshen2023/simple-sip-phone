@@ -1,6 +1,6 @@
 # Privacy Policy: Simple Sip Phone
 
-_Effective 30 December 2026_
+_Effective 31 December 2026_
 
 Simple Sip Phone is a phone app for your own office phone system (PBX). It is built so that
 **the developer never receives your calls, contacts or account details**: there is no account
@@ -84,6 +84,12 @@ The app contains no third-party analytics, advertising or tracking code. The cal
 The app's settings also contain a camera explanation, because the calling engine includes
 video-call code that Apple's checks require it to declare. The app makes audio calls only and
 never asks for or uses the camera.
+
+## This website
+
+The Simple Sip Phone website uses no cookies, analytics or tracking, and loads nothing from
+other sites. It is hosted on GitHub Pages: GitHub, as the host, may log visitors' IP addresses
+for security, under the [GitHub Privacy Statement](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement).
 
 ## Children
 

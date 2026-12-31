@@ -1,0 +1,155 @@
+<!-- title: Get started | description: Sign in to Simple Sip Phone with your PBX extension in a minute, and learn the Keypad, Extensions, Recordings, Do Not Disturb, hold and CarPlay. -->
+<section class="page-head">
+  <div class="wrap">
+    <p class="kicker">For iPhone users</p>
+    <h1>Get started</h1>
+    <p class="lead">Sign in once with your extension, and your iPhone rings like the phone on your desk.</p>
+    <div class="jump">
+      <a href="#setup">Set up</a><a href="#permissions">Permissions</a><a href="#extensions">Extensions</a><a href="#keypad">Keypad and Do Not Disturb</a>
+      <a href="#calls">Calls and hold</a><a href="#recordings">Recordings</a><a href="#recents">Recents</a><a href="#carplay">CarPlay</a>
+    </div>
+  </div>
+</section>
+
+<section class="section" id="setup">
+  <div class="wrap">
+    <h2>Set up in four steps</h2>
+    <p class="section-lead">It takes about a minute once you have your details.</p>
+    <div class="steps four">
+      <div class="step">
+        <span class="who">Before you start</span>
+        <h3>Ask your PBX administrator</h3>
+        <p>You need your extension number, its SIP password, and the PBX's address (a name such as pbx.example.com, or an IP
+          address). Ask whether to use UDP or TCP. UDP is the usual choice.</p>
+      </div>
+      <div class="step">
+        <span class="who">On your iPhone</span>
+        <h3>Install the app</h3>
+        <p>Simple Sip Phone is free on the App Store, for iPhone with iOS 16 or later. Open it and allow the microphone and
+          notifications when it asks.</p>
+      </div>
+      <div class="step">
+        <span class="who">Account tab</span>
+        <h3>Sign in</h3>
+        <p>Enter your extension, password and server, choose the transport, and tap <strong>Save &amp; register</strong>.
+          The status at the top of the Keypad turns green and reads <strong>Registered</strong>.</p>
+      </div>
+      <div class="step">
+        <span class="who">Keypad and Extensions</span>
+        <h3>Make and take calls</h3>
+        <p>Dial on the Keypad, or tap someone on the Extensions tab. Incoming calls ring on the iPhone's own call screen,
+          also on the Lock Screen.</p>
+      </div>
+    </div>
+    <p class="callout"><strong>Does it ring only while the app is open?</strong> Ringing with the app closed needs the free
+      Simple Sip Phone module on your MikoPBX. Ask your administrator to install it: <a href="{{root}}mikopbx/">the admin guide</a>
+      explains how. On the Home Screen and in CarPlay, the app is called <strong>SipPhone</strong>.</p>
+  </div>
+</section>
+
+<section class="section alt" id="permissions">
+  <div class="wrap">
+    <h2>What the app asks to use</h2>
+    <p class="section-lead">The app asks the first time it needs each one. You can change them later in the iPhone's Settings → SipPhone.</p>
+    <div class="table-wrap prose">
+      <table>
+        <thead><tr><th>Permission</th><th>What it's for</th></tr></thead>
+        <tbody>
+          <tr><td>Microphone</td><td>To talk on calls. Used only while a call is in progress.</td></tr>
+          <tr><td>Notifications</td><td>To tell you about missed calls, with a Call back button.</td></tr>
+          <tr><td>Local network</td><td>To reach a PBX or an IP phone on your own network.</td></tr>
+          <tr><td>Siri</td><td>Asked once, so calls can be placed from CarPlay and Siri.</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<section class="section">
+  <div class="wrap">
+    <div class="split" id="extensions">
+      <div>
+        <h2>See who's available</h2>
+        <p>The <strong>Extensions</strong> tab lists every extension on your PBX with its live status. Tap the phone button to
+          call one, search by number or name, or pull down to reload.</p>
+        <ul class="legend">
+          <li><i style="background:#30D158"></i>Free</li>
+          <li><i style="background:#FF9F0A"></i>Ringing</li>
+          <li><i style="background:#FF453A"></i>On a call or on hold</li>
+          <li><i style="background:#BF5AF2"></i>Do not disturb</li>
+          <li><i style="background:#8E8E93"></i>Offline</li>
+        </ul>
+        <p>Colleagues with Simple Sip Phone show as free while their iPhone can be woken for a call, even when the app is
+          closed. The list needs the free module on MikoPBX. With another PBX, dial numbers on the Keypad.</p>
+      </div>
+      <div class="split-img"><img src="{{root}}assets/phones/2-extensions.webp" alt="The Extensions tab with the live status of every extension" width="352" height="764" loading="lazy"></div>
+    </div>
+
+    <div class="split flip" id="keypad">
+      <div>
+        <h2>The Keypad and Do Not Disturb</h2>
+        <p>Dial an extension, an outside number, a SIP address or an IP phone. When you type an extension's number, its name
+          and live status appear under it, so you know who you're calling and whether they can answer.</p>
+        <p>The <strong>moon</strong> next to the status turns <strong>Do Not Disturb</strong> on: calls to your extension go to
+          your voicemail or call forwarding instead of ringing, and colleagues see you as "Do not disturb". Tap it again to
+          turn it off. It needs the module 1.9.2 or later; without it the moon doesn't appear.</p>
+      </div>
+      <div class="split-img"><img src="{{root}}assets/phones/4-keypad.webp" alt="The keypad showing the name and status of the typed extension" width="352" height="764" loading="lazy"></div>
+    </div>
+
+    <div class="split" id="calls">
+      <div>
+        <h2>Calls and hold</h2>
+        <p>Calls use the iPhone's own call screen: answer from the Lock Screen, with AirPods or another Bluetooth headset, or
+          in CarPlay. During a call you have:</p>
+        <ul>
+          <li><strong>Mute</strong> and <strong>Speaker</strong>.</li>
+          <li><strong>Keypad</strong>, to send tones to door stations and voice menus.</li>
+          <li><strong>Hold</strong>. The other side hears your PBX's music on hold. Tap it again to resume.</li>
+        </ul>
+        <p>Hold also works from the Lock Screen and in CarPlay, and lets you answer a regular phone call without losing the
+          Simple Sip Phone call.</p>
+      </div>
+      <div class="split-img"><img src="{{root}}assets/phones/1-incoming.webp" alt="An incoming call on the iPhone's call screen" width="352" height="764" loading="lazy"></div>
+    </div>
+
+    <div class="split flip" id="recordings">
+      <div>
+        <h2>Listen back to your calls</h2>
+        <p>The <strong>Recordings</strong> tab plays your PBX's recordings of the calls you made or answered. Tap one to listen,
+          and drag to skip ahead. You only ever see your own calls.</p>
+        <p>If it says <strong>Recordings are turned off</strong>, your administrator hasn't turned them on for your extension.
+          Call recording must also be on in MikoPBX.</p>
+      </div>
+      <div class="split-img"><img src="{{root}}assets/phones/3-recordings.webp" alt="The Recordings tab playing a call recording" width="352" height="764" loading="lazy"></div>
+    </div>
+
+    <div class="split" id="recents">
+      <div>
+        <h2>Never miss a call</h2>
+        <p><strong>Recents</strong> shows every call with its direction, length and outcome. A missed call shows a
+          notification with a Call back button, and a badge on the app's icon.</p>
+        <p>Filter to missed calls, tap one to call back, or swipe to delete it. Calls also appear in the iPhone's Phone app
+          Recents, and tapping one there calls back through Simple Sip Phone.</p>
+      </div>
+      <div class="split-img"><img src="{{root}}assets/phones/5-recents.webp" alt="Recent calls, with missed calls in red" width="352" height="764" loading="lazy"></div>
+    </div>
+
+    <div class="split flip" id="carplay">
+      <div>
+        <h2>CarPlay</h2>
+        <p>Connect your iPhone to CarPlay and open <strong>SipPhone</strong>. It has two tabs: <strong>Recents</strong>, and
+          <strong>Extensions</strong> with live status. Tap one to call, and the call runs on the car's own call screen.
+          Incoming calls ring there too.</p>
+        <p>There's nothing to set up in the car: CarPlay uses the account on your iPhone.</p>
+      </div>
+      <div class="split-img"><div class="icon-tile" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 17h14M6 17v2M18 17v2M3 13l2-6a2 2 0 0 1 1.9-1.4h10.2A2 2 0 0 1 19 7l2 6v4H3z"/><circle cx="7.5" cy="13.5" r=".6" fill="#fff"/><circle cx="16.5" cy="13.5" r=".6" fill="#fff"/></svg></div></div>
+    </div>
+  </div>
+</section>
+
+<section class="section alt sub-cta">
+  <div class="wrap">
+    <p class="more">Something not working? <a href="{{root}}support/">See Help &amp; support →</a></p>
+  </div>
+</section>

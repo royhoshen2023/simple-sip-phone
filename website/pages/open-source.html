@@ -1,0 +1,83 @@
+<!-- title: Open source | description: Simple Sip Phone and its MikoPBX module are free software under the GNU GPL v3. The full source, how to build your own version, and the components it uses. -->
+<section class="page-head">
+  <div class="wrap">
+    <p class="kicker">Open source</p>
+    <h1>Free software, in the open</h1>
+    <p class="lead">Simple Sip Phone and its MikoPBX module are free software under the GNU General Public License v3. Anyone
+      can read the code, check what it does, and build their own version.</p>
+    <div class="jump"><a href="{{repo}}">View the source on GitHub</a><a href="#licence">The licence</a><a href="#build">Build your own</a><a href="#components">Components</a></div>
+  </div>
+</section>
+
+<section class="section">
+  <div class="wrap">
+    <h2>What's in the repository</h2>
+    <p class="section-lead">Everything that runs, in one place: <a href="{{repo}}">github.com/royhoshen2023/sip-client-ios</a>.</p>
+    <div class="features three">
+      <article class="feature">
+        <div class="feature-icon"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="6.5" y="2.5" width="11" height="19" rx="2.5"/><path d="M10.5 18.5h3"/></svg></div>
+        <h3>The iPhone app</h3>
+        <p>SwiftUI, with linphone-sdk for SIP calling, and CallKit, PushKit and CarPlay for the iPhone's own call screen.</p>
+      </article>
+      <article class="feature">
+        <div class="feature-icon"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="13" width="18" height="7" rx="2"/><path d="M7 7.5h.01M7 16.5h.01"/></svg></div>
+        <h3>The MikoPBX module</h3>
+        <p>PHP and Asterisk dialplan: wakes iPhones with a push, and serves the app's extension list, recordings and Do Not
+          Disturb.</p>
+      </article>
+      <article class="feature">
+        <div class="feature-icon"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h11M11 6l6 6-6 6"/><path d="M20 4v16"/></svg></div>
+        <h3>The push relay</h3>
+        <p>A small Go service that passes the PBX's encrypted call notifications on to Apple, and keeps nothing.</p>
+      </article>
+    </div>
+  </div>
+</section>
+
+<section class="section alt" id="licence">
+  <div class="wrap prose">
+    <h2>The licence, in plain words</h2>
+    <p>The app and the module are licensed under the <a href="{{repo}}/blob/main/LICENSE">GNU General Public License,
+      version 3</a> or later. It means you may:</p>
+    <ul>
+      <li>use them for any purpose, at work or at home;</li>
+      <li>read and study the code, and change it;</li>
+      <li>share them, changed or not, as long as what you share is under the same licence and comes with its source code.</li>
+    </ul>
+    <p>They come without any warranty. The licence text is the one that counts; this summary is only a guide.</p>
+    <p>The app is built on linphone-sdk, which is GPLv3, so the app as distributed is GPLv3 too. Anyone who gets it from the
+      App Store can get its complete source from the repository.</p>
+  </div>
+</section>
+
+<section class="section" id="build">
+  <div class="wrap prose">
+    <h2>Build your own version</h2>
+    <p>You need a Mac with Xcode and an Apple ID; a free one works for installing on your own iPhone.</p>
+    <ol>
+      <li>Clone the repository and follow the <a href="{{repo}}#build">build steps in its README</a>.</li>
+      <li>Change the bundle ID in <code>Config/Local.xcconfig</code> to one of your own.</li>
+      <li>Run it on your iPhone from Xcode.</li>
+    </ol>
+    <p>Your own build can't use the Simple Sip Phone push relay, because Apple accepts pushes only from the team that signed
+      the app. To ring it while it's closed, set the MikoPBX module to <strong>This PBX, with my own Apple APNs key</strong>,
+      with a key from your Apple Developer account.</p>
+  </div>
+</section>
+
+<section class="section alt" id="components">
+  <div class="wrap prose">
+    <h2>Components it uses</h2>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Component</th><th>Licence</th><th>Used for</th></tr></thead>
+        <tbody>
+          <tr><td><a href="https://gitlab.linphone.org/BC/public/linphone-sdk">linphone-sdk</a> © Belledonne Communications</td><td>GPLv3 (a commercial licence is also available from Belledonne Communications)</td><td>SIP calling and audio</td></tr>
+          <tr><td><a href="https://github.com/google/material-design-icons">Material Icons</a> "call" glyph © Google</td><td>Apache License 2.0</td><td>The app icon and the call-screen icon</td></tr>
+          <tr><td>MikoPBX ModuleTemplate logo © MIKO LLC</td><td>GPLv3</td><td>The module's logo in MikoPBX</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>Bug reports and ideas are welcome as <a href="{{issues_url}}">GitHub issues</a>.</p>
+  </div>
+</section>

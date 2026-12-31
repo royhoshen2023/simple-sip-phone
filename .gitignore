@@ -10,3 +10,4 @@ mikopbx-module/ModuleSipPhonePush.zip
 
 # Website build output (website/build.py)
 website/_site/
+website/og/og.png

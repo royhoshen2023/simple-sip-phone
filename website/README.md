@@ -4,10 +4,17 @@ A static site with no outside fonts, scripts or trackers. `build.py` wraps each 
 header and footer and writes the site to `website/_site/` (not committed).
 
 ```bash
-python3 website/build.py
+pip install -r website/requirements.txt
+python3 website/build.py && python3 website/check.py
 ```
 
-Open `website/_site/index.html` in a browser to check it.
+Open `website/_site/index.html` in a browser to check it. `check.py` fails on a broken link or anchor,
+or on anything loaded from another site. On GitHub, the **Website** workflow runs both and publishes
+the site on GitHub Pages: see [DEPLOY.md](../DEPLOY.md#the-website).
+
+- **Made from the repository's own documents:** the Privacy page is `PRIVACY.md`, and What's new comes from
+  the What's New texts in `design/app-store/listing.md` and from `mikopbx-module/CHANGELOG.md`. Change those,
+  not the site.
 
 - **Pages:** `pages/*.html`. Each starts with `<!-- title: ... | description: ... -->`. Write links as
   `{{root}}get-started/` so they work at any address. Other placeholders: `{{app_store}}`, `{{module_url}}`,
@@ -22,5 +29,7 @@ Open `website/_site/index.html` in a browser to check it.
 
   Then convert each `web-*.png` to `website/assets/phones/<name>.webp` (WebP, quality 86) and delete the
   generated `web-*` files.
+- **Link preview image:** `assets/og.jpg` (1200×630), from `og/og.html`: run `node website/og/render.js`, then
+  save `website/og/og.png` as `assets/og.jpg` (JPEG, quality 88).
 - **Icon:** the build copies `design/AppIcon.svg`. `assets/apple-touch-icon.png` and `assets/favicon-32.png`
   are made from the app's 1024 px icon.

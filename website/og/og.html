@@ -1,0 +1,21 @@
+<!doctype html>
+<!-- The link preview image, assets/og.jpg (1200×630). To regenerate: node website/og/render.js -->
+<html><head><meta charset="utf-8"><style>
+  * { margin: 0; box-sizing: border-box; }
+  body { width: 1200px; height: 630px; overflow: hidden; font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+         background: linear-gradient(160deg, #1BB5C9 0%, #2442B8 100%); color: #fff; position: relative; }
+  body::before { content: ""; position: absolute; inset: 0; background: radial-gradient(circle at 12% 0%, rgba(255,255,255,.26), transparent 55%); }
+  .text { position: absolute; left: 84px; top: 0; bottom: 0; width: 640px; display: flex; flex-direction: column; justify-content: center; }
+  .brand { display: flex; align-items: center; gap: 20px; font-size: 34px; font-weight: 700; margin-bottom: 40px; }
+  .brand img { width: 76px; height: 76px; border-radius: 18px; box-shadow: 0 8px 24px rgba(0,0,0,.18); }
+  h1 { font-size: 66px; line-height: 1.06; letter-spacing: -.02em; font-weight: 800; text-shadow: 0 2px 18px rgba(0,0,0,.12); }
+  p { font-size: 27px; margin-top: 26px; opacity: .93; line-height: 1.35; }
+  .phone { position: absolute; right: 92px; top: 62px; width: 300px; filter: drop-shadow(0 26px 40px rgba(6,18,60,.42)); }
+</style></head><body>
+  <div class="text">
+    <div class="brand"><img src="../../design/AppIcon.svg" alt=""><span>Simple Sip Phone</span></div>
+    <h1>Your office extension, on your iPhone.</h1>
+    <p>Free for iPhone. For MikoPBX and standard SIP phone systems.</p>
+  </div>
+  <img class="phone" src="../assets/phones/1-incoming.webp" alt="">
+</body></html>

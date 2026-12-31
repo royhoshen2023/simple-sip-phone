@@ -1,0 +1,63 @@
+# Builds the website (website/) and publishes it on GitHub Pages.
+#
+# Runs when something the site is made from changes on main, or by hand from the Actions tab.
+# Needs Settings → Pages → Source: "GitHub Actions" (once).
+# Commits whose message contains [ci skip] don't start it.
+name: Website
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "website/**"
+      - "PRIVACY.md"
+      - "mikopbx-module/CHANGELOG.md"
+      - "design/app-store/listing.md"
+      - "design/AppIcon.svg"
+      - ".github/workflows/website.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# One deployment at a time; a newer push waits for the running one instead of cancelling it.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - id: pages
+        uses: actions/configure-pages@v5
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - run: pip install -r website/requirements.txt
+
+      - name: Build
+        run: python3 website/build.py --base-url "${{ steps.pages.outputs.base_url }}"
+
+      - name: Check links
+        run: python3 website/check.py --base-path "${{ steps.pages.outputs.base_path }}"
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: website/_site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

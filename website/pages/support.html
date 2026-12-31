@@ -1,0 +1,121 @@
+<!-- title: Help & support | description: Answers to common questions about Simple Sip Phone: ringing while closed, audio, registration, the Extensions and Recordings tabs, and how to contact us. -->
+<section class="page-head">
+  <div class="wrap">
+    <p class="kicker">Help</p>
+    <h1>Help &amp; support</h1>
+    <p class="lead">Answers to common questions, and how to reach us when they don't help.</p>
+    <div class="jump"><a href="#get-the-app">Get the app</a><a href="#calls">Calls and ringing</a><a href="#features">The app's tabs</a><a href="#about">About the app</a><a href="#contact">Contact</a></div>
+  </div>
+</section>
+
+<section class="section" id="get-the-app">
+  <div class="wrap">
+    <div class="get-app">
+      <img src="{{root}}assets/icon.svg" alt="" width="84" height="84">
+      <div>
+        <h2>Get Simple Sip Phone</h2>
+        <p>Free on the App Store, for iPhone with iOS 16 or later. New here? <a href="{{root}}get-started/">Get started</a> in a minute.</p>
+        {{get_app}}
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="section sub">
+  <div class="wrap">
+    <div class="faq faq-group" id="calls">
+      <h2>Calls and ringing</h2>
+      <details>
+        <summary>My iPhone rings only while the app is open</summary>
+        <p>Ringing with the app closed needs the free Simple Sip Phone module on your MikoPBX. Ask your administrator to
+          install it, then open the app once so it signs in. Your iPhone then appears under "Devices with push enabled" on the
+          module's page in MikoPBX. With another PBX, the app rings only while it's open or was used shortly before.</p>
+      </details>
+      <details>
+        <summary>Calls connect, but there's no sound, or only one side hears</summary>
+        <p>This is almost always the network between your iPhone and the PBX: the PBX's audio (RTP) ports aren't reachable,
+          or MikoPBX's external address isn't set right. Try the same call on the office Wi-Fi to compare, and ask your
+          administrator to check MikoPBX's NAT and port forwarding settings.</p>
+      </details>
+      <details>
+        <summary>The Keypad doesn't say "Registered"</summary>
+        <p>Check the extension number, SIP password, server and transport (UDP or TCP) on the Account tab, then tap Save &amp;
+          register. "Failed" with a reason usually means a wrong password or server. From outside the office, the PBX must be
+          reachable from the internet or over a VPN.</p>
+      </details>
+      <details>
+        <summary>Can I answer a regular phone call during a Simple Sip Phone call?</summary>
+        <p>Yes. iOS offers Hold &amp; Accept: the Simple Sip Phone call goes on hold while you take the other call, and you can
+          resume it afterwards.</p>
+      </details>
+    </div>
+
+    <div class="faq faq-group" id="features">
+      <h2>The app's tabs</h2>
+      <details>
+        <summary>The Extensions tab is empty or shows an error</summary>
+        <p>The list comes from the Simple Sip Phone module on MikoPBX. The app reaches the PBX's web interface at the same
+          address as your SIP server, on port 443 or 4443, and MikoPBX's firewall must allow the WEB service from your
+          network. With another PBX, you can still dial numbers on the Keypad.</p>
+      </details>
+      <details>
+        <summary>The Recordings tab says "Recordings are turned off"</summary>
+        <p>Your administrator decides who gets recordings, in the module's settings: for all extensions, or only some. Call
+          recording must also be turned on in MikoPBX.</p>
+      </details>
+      <details>
+        <summary>I don't see the moon for Do Not Disturb</summary>
+        <p>Do Not Disturb is kept on the PBX, so it needs the Simple Sip Phone module 1.9.2 or later on MikoPBX. Without it the
+          moon is hidden. While it's on, calls go to your extension's "on busy" forwarding, or callers hear busy.</p>
+      </details>
+    </div>
+
+    <div class="faq faq-group" id="about">
+      <h2>About the app</h2>
+      <details>
+        <summary>Is it free?</summary>
+        <p>Yes. The app is free on the App Store, with no ads and no in-app purchases, and the MikoPBX module is free too.</p>
+      </details>
+      <details>
+        <summary>Does it work with phone systems other than MikoPBX?</summary>
+        <p>Yes, for calling: it signs in to any standard SIP PBX over UDP or TCP. The extension list, call recordings, Do Not
+          Disturb and ringing while the app is closed need the Simple Sip Phone module, which runs on MikoPBX.</p>
+      </details>
+      <details>
+        <summary>Is the connection encrypted?</summary>
+        <p>Calls and sign-in use UDP or TCP, without TLS, so use the app on your office network or over a VPN when you need an
+          encrypted connection. The caller details in push notifications are always encrypted on your PBX, and only your
+          iPhone can read them.</p>
+      </details>
+      <details>
+        <summary>Is there an iPad, Mac or Android version?</summary>
+        <p>No. Simple Sip Phone is for iPhone, with iOS 16 or later.</p>
+      </details>
+      <details>
+        <summary>Does it do video calls?</summary>
+        <p>No, audio calls only.</p>
+      </details>
+      <details>
+        <summary>What does the app know about me?</summary>
+        <p>Only what it needs on your iPhone: your account, your call history and the extension list. It sends nothing to us.
+          The <a href="{{root}}privacy/">privacy policy</a> has the details.</p>
+      </details>
+    </div>
+  </div>
+</section>
+
+<section class="section sub" id="contact">
+  <div class="wrap">
+    <div class="contact">
+      <h2>Still stuck?</h2>
+      <p>Open an issue on GitHub with what happened and what you tried, your iPhone's iOS version, and your phone system (for
+        example MikoPBX 2024.1). Please don't post your SIP password or your PBX's address.</p>
+      <p>Administrators: the <a class="on-dark" href="{{root}}mikopbx/#troubleshooting">module's troubleshooting</a> shows how to
+        run its diagnostics.</p>
+      <div class="admin-actions">
+        <a class="button light" href="{{issues_url}}/new">Open an issue</a>
+        <a class="button ghost" href="{{issues_url}}">See existing issues</a>
+      </div>
+    </div>
+  </div>
+</section>

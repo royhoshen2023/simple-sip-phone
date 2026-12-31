@@ -159,6 +159,7 @@ See [DEPLOY.md](DEPLOY.md) for TestFlight and App Store. The app icon's source i
 - `CarPlay/CarPlaySceneDelegate.swift`: the CarPlay screens (Recents and Extensions)
 - `mikopbx-module/`: the MikoPBX push module and `build.sh` to package it
 - `push-relay/`: the push relay (Go, Docker, Cloudflare Tunnel)
+- `website/`: the Simple Sip Phone website, published on GitHub Pages (see `website/README.md`)
 
 ## Notes
 
