@@ -10,6 +10,8 @@ Bluetooth headsets, CarPlay and Recents.
 **Simple Sip Phone** is free on the [App Store](https://apps.apple.com/app/simple-sip-phone/id6849597540).
 Website, setup guide and help: [www.simplesipphone.app](https://www.simplesipphone.app).
 
+An **Android version** is being built in [`android/`](android/README.md): test builds only so far.
+
 ## Build
 
 You need a Mac with Xcode 15 or later and a real iPhone (CallKit and VoIP push don't work in the Simulator).
@@ -192,6 +194,7 @@ See [DEPLOY.md](DEPLOY.md) for TestFlight and App Store. The app icon's source i
 - `mikopbx-module/`: the MikoPBX push module and `build.sh` to package it
 - `push-relay/`: the push relay (Go, Docker, Cloudflare Tunnel)
 - `website/`: the Simple Sip Phone website, published on GitHub Pages (see `website/README.md`)
+- `android/`: the Android app (Kotlin, Jetpack Compose), see `android/README.md`
 
 ## Notes
 
@@ -212,7 +215,7 @@ The push relay only passes on encrypted call notifications from the PBX and keep
 
 ## License
 
-Simple Sip Phone (the iOS app) and the MikoPBX module in `mikopbx-module/` are free software:
+Simple Sip Phone (the iOS app, and the Android app in `android/`) and the MikoPBX module in `mikopbx-module/` are free software:
 you can redistribute them and/or modify them under the terms of the
 [GNU General Public License](LICENSE) as published by the Free Software Foundation, either
 version 3 of the License, or (at your option) any later version.
@@ -236,6 +239,9 @@ your own iPhone you need a Mac with Xcode and an Apple ID (a free one works): fo
 | [linphone-sdk](https://gitlab.linphone.org/BC/public/linphone-sdk) © Belledonne Communications | GPLv3 (commercial licence also available from Belledonne) | SIP calling and audio |
 | [Material Icons](https://github.com/google/material-design-icons) "call" glyph © Google | Apache License 2.0 | App icon and call-screen icon artwork (`design/`) |
 | MikoPBX ModuleTemplate logo © MIKO LLC | GPLv3 | Module logo (`mikopbx-module/.../logo.svg`) |
+| [AndroidX](https://developer.android.com/jetpack/androidx) (Jetpack Compose, Core-Telecom, Material 3) © The Android Open Source Project | Apache License 2.0 | The Android app's screens and calls |
+| [Kotlin](https://kotlinlang.org) standard library and coroutines © JetBrains | Apache License 2.0 | The Android app |
+| [Material Icons](https://github.com/google/material-design-icons) © Google | Apache License 2.0 | The Android call screen's icons (`android/.../ui/icons/`) |
 
 The app is built on linphone-sdk, which is GPLv3, so the app as distributed is GPLv3 too.
 Anyone who gets the app from the App Store or TestFlight can get its complete source here.

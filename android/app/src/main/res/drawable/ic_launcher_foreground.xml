@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- design/AppIcon.svg's arcs and handset, without the shadow. Also the themed (monochrome) icon. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="1024" android:viewportHeight="1024">
+    <!-- Centred and scaled into the adaptive icon's safe zone. -->
+    <group android:pivotX="512" android:pivotY="512" android:scaleX="0.6" android:scaleY="0.6"
+        android:translateX="-27.6" android:translateY="31.2">
+        <!-- signal arcs, top right -->
+        <path android:pathData="M600,300 A150,150 0 0,1 724,424"
+            android:strokeColor="@android:color/white" android:strokeWidth="54" android:strokeLineCap="round" />
+        <path android:pathData="M610,168 A280,280 0 0,1 856,414"
+            android:strokeColor="@android:color/white" android:strokeAlpha="0.75" android:strokeWidth="54" android:strokeLineCap="round" />
+        <!-- handset (Material "call" glyph, Apache 2.0) -->
+        <group android:translateX="150" android:translateY="190" android:scaleX="28" android:scaleY="28">
+            <path android:fillColor="@android:color/white"
+                android:pathData="M20.01,15.38c-1.23,0 -2.42,-0.2 -3.53,-0.56 -0.35,-0.12 -0.74,-0.03 -1.01,0.24l-1.57,1.97c-2.83,-1.35 -5.48,-3.9 -6.89,-6.83l1.95,-1.66c0.27,-0.28 0.35,-0.67 0.24,-1.02 -0.37,-1.11 -0.56,-2.3 -0.56,-3.53 0,-0.54 -0.45,-0.99 -0.99,-0.99H4.19C3.65,3 3,3.24 3,3.99 3,13.28 10.73,21 20.01,21c0.71,0 0.99,-0.63 0.99,-1.18v-3.45c0,-0.54 -0.45,-0.99 -0.99,-0.99z" />
+        </group>
+    </group>
+</vector>

@@ -1,0 +1,83 @@
+package com.royhoshen2023.sipphone.ui
+
+import android.content.res.Configuration
+import android.os.SystemClock
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.unit.dp
+import com.royhoshen2023.sipphone.R
+import androidx.compose.material3.Surface
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.tooling.preview.Preview
+import com.royhoshen2023.sipphone.sip.AccountSettings
+import com.royhoshen2023.sipphone.sip.AudioRoute
+import com.royhoshen2023.sipphone.sip.CallPhase
+import com.royhoshen2023.sipphone.sip.RegistrationProblem
+import com.royhoshen2023.sipphone.sip.SetupLink
+import com.royhoshen2023.sipphone.sip.SipState
+import com.royhoshen2023.sipphone.sip.SipTransport
+
+// Screens with made-up details, rendered without a phone: android preview render (debug builds only).
+
+private val registered = SipState(registrationText = "Registered", isRegistered = true)
+private val account = AccountSettings("201", "pbx.example.com", SipTransport.TCP, "secret")
+
+@Composable
+private fun Screen(content: @Composable () -> Unit) = SipPhoneTheme {
+    Surface(color = MaterialTheme.colorScheme.background) { content() }
+}
+
+@Preview(name = "Keypad", widthDp = 393, heightDp = 780, showBackground = true)
+@Composable
+fun KeypadPreview() = Screen { KeypadScreen(registered) }
+
+@Preview(name = "Keypad, refused network", widthDp = 393, heightDp = 780, showBackground = true,
+    uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+fun KeypadProblemPreview() = Screen {
+    KeypadScreen(SipState(registrationText = "Failed: Forbidden", problem = RegistrationProblem.REFUSED_NETWORK, lastCallError = "486 Busy Here"))
+}
+
+@Preview(name = "Account", widthDp = 393, heightDp = 1100, showBackground = true)
+@Composable
+fun AccountPreview() = Screen {
+    AccountScreen(SipState(registrationText = "Failed: wrong password", problem = RegistrationProblem.WRONG_PASSWORD), account)
+}
+
+@Preview(name = "Incoming call", widthDp = 393, heightDp = 780, showBackground = true)
+@Composable
+fun IncomingPreview() = Screen { CallScreen(SipState(phase = CallPhase.INCOMING, remoteParty = "Dana Levi"), answer = {}) }
+
+@Preview(name = "In a call", widthDp = 393, heightDp = 780, showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+fun ActivePreview() = Screen {
+    CallScreen(
+        SipState(phase = CallPhase.ACTIVE, remoteParty = "203", isMuted = true, connectedAt = SystemClock.elapsedRealtime() - 83_000,
+            audioRoutes = listOf(AudioRoute.PHONE, AudioRoute.SPEAKER, AudioRoute.BLUETOOTH), audioRoute = AudioRoute.BLUETOOTH),
+        answer = {},
+    )
+}
+
+@Preview(name = "On hold", widthDp = 393, heightDp = 780, showBackground = true)
+@Composable
+fun HoldPreview() = Screen { CallScreen(SipState(phase = CallPhase.ACTIVE, remoteParty = "Front door", isOnHold = true), answer = {}) }
+
+@Preview(name = "Setup link", widthDp = 393, heightDp = 560, showBackground = true)
+@Composable
+fun SetupPreview() = Screen {
+    SetupDetails(SetupLink("pbx.example.com", "204", "x", SipTransport.UDP, "Reception"), replaced = "201@pbx.example.com", onSetUp = {})
+}
+
+/** The launcher icon as a round mask shows it. */
+@Preview(name = "Icon", widthDp = 200, heightDp = 200)
+@Composable
+fun IconPreview() = Box(Modifier.size(200.dp).clip(CircleShape)) {
+    Image(painterResource(R.drawable.ic_launcher_background), null, Modifier.size(200.dp))
+    Image(painterResource(R.drawable.ic_launcher_foreground), null, Modifier.size(200.dp))
+}
