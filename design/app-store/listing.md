@@ -10,10 +10,10 @@ PBX extension on your iPhone
 Primary: Business
 
 ## Support URL
-https://github.com/royhoshen2023/sip-client-ios
+https://www.simplesipphone.app/support/
 
 ## Privacy Policy URL
-https://github.com/royhoshen2023/sip-client-ios/blob/main/PRIVACY.md
+https://www.simplesipphone.app/privacy/
 
 ## App Privacy (the "nutrition label")
 Answer **"No, we do not collect data from this app."** The app only talks to the user's own PBX and
@@ -21,7 +21,7 @@ to Apple's push service. The push relay (which the PBX, not the app, sends to) g
 encrypted, can't read them, and keeps nothing beyond delivering the push in real time (see PRIVACY.md).
 
 ## Marketing URL (optional)
-https://github.com/royhoshen2023/sip-client-ios
+https://www.simplesipphone.app/
 
 ## Promotional text (170 max)
 Your office extension in your pocket. Answer PBX calls from the Lock Screen or in CarPlay, see who's free, and never miss a call, even when the app is closed.
@@ -72,6 +72,8 @@ PRIVATE BY DESIGN
 • Your password is stored in the iPhone's Keychain
 
 Requirements: a SIP extension on a PBX you can reach from your iPhone (on your network, or from the internet if your PBX allows it). The extension list, call recordings and ringing while the app is closed need the free Simple Sip Phone module on MikoPBX.
+
+Setup guide, the MikoPBX module and help: www.simplesipphone.app
 
 OPEN SOURCE
 Simple Sip Phone is free software under the GNU GPL v3. The full source code, the MikoPBX module and build instructions are at github.com/royhoshen2023/sip-client-ios
