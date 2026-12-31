@@ -114,8 +114,9 @@ The App Store listing points to the site: **Support URL** https://www.simplesipp
 **Marketing URL** https://www.simplesipphone.app/, and **Privacy Policy URL**
 https://www.simplesipphone.app/privacy/. Keep those pages at those addresses.
 
-When the App Store link is known, put it in `app_store_url` at the top of `website/build.py`: every
-"Get the app" button then opens the App Store.
+Every "Get the app" button opens the App Store page set in `app_store_url` at the top of
+`website/build.py`: https://apps.apple.com/app/simple-sip-phone/id6849597540 (with no country in it, so
+each visitor gets their own store).
 
 ## Private distribution to a company
 

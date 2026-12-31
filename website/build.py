@@ -32,8 +32,9 @@ OUT = HERE / "_site"
 
 SITE = {
     "name": "Simple Sip Phone",
-    # The app's App Store page. Empty until it's known: "Get the app" then goes to the support page.
-    "app_store_url": "",
+    # The app's App Store page, without a country (such as /il/), so it opens each visitor's own store.
+    # Empty: "Get the app" goes to the support page instead.
+    "app_store_url": "https://apps.apple.com/app/simple-sip-phone/id6849597540",
     "repo": "https://github.com/royhoshen2023/sip-client-ios",
     "module_url": "https://github.com/royhoshen2023/sip-client-ios/releases/latest",
     "issues_url": "https://github.com/royhoshen2023/sip-client-ios/issues",
@@ -117,6 +118,10 @@ def layout(page: dict, body: str, root: str, base_url: str) -> str:
                     f'<meta property="og:image" content="{base_url}/assets/og.jpg">\n'
                     f'<meta name="twitter:card" content="summary_large_image">\n')
     robots = '<meta name="robots" content="noindex">\n' if key == "404" else ""
+    # Safari on iPhone shows its App Store banner at the top of the page.
+    app_id = re.search(r"/id(\d+)", SITE["app_store_url"])
+    if app_id:
+        robots += f'<meta name="apple-itunes-app" content="app-id={app_id.group(1)}">\n'
     return f"""<!doctype html>
 <html lang="en" class="no-js">
 <head>
