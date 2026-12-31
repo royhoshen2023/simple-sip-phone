@@ -20,8 +20,8 @@ final class SipManager: ObservableObject {
     static let shared = SipManager()
 
     @Published private(set) var registrationText = "Not registered"
-    /// What to do about a failed registration, when the PBX's answer says more than its one-word reason.
-    @Published private(set) var registrationHint: String?
+    /// Why registering failed, when the PBX's one-word answer needs explaining (shown on the Account tab).
+    @Published private(set) var registrationProblem: RegistrationProblem?
     @Published private(set) var isRegistered = false
     @Published private(set) var phase: CallPhase = .idle
     @Published private(set) var remoteParty = ""
@@ -43,6 +43,10 @@ final class SipManager: ObservableObject {
     private var pushKit: PushKitManager?
     private var pushToken: String?
     private var started = false
+    /// The account as register() last sent it, for RejectedPassword (the form may be edited since).
+    private var registeredSettings: AccountSettings?
+    /// The PBX rejected the password during a call: stop trying once the calls are over.
+    private var stopWhenCallsEnd = false
 
     private init() {}
 
@@ -82,8 +86,7 @@ final class SipManager: ObservableObject {
                 self?.handle(call: call, state: state, message: message)
             },
             onAccountRegistrationStateChanged: { [weak self] _, account, state, message in
-                self?.handleRegistration(state: state, message: message,
-                                         forbidden: state == .Failed && account.error == .Forbidden)
+                self?.handleRegistration(state: state, message: message, reason: account.error)
             }
         )
         core.addDelegate(delegate: coreDelegate)
@@ -93,7 +96,16 @@ final class SipManager: ObservableObject {
         if CallKitManager.isAvailable { pushKit = PushKitManager(sip: self) }
         try? core.start()
 
-        if settings.isComplete { register() }
+        if settings.isComplete {
+            if RejectedPassword.matches(settings) {
+                // Trying again by itself would count as another failed sign-in on the PBX.
+                appLog("SipPhone: not registering: the PBX rejected this password last time (Save & register tries again)")
+                registrationText = "Failed: wrong password"
+                registrationProblem = .wrongPassword
+            } else {
+                register()
+            }
+        }
     }
 
     /// Use the codecs PBXs and desk phones speak natively: G.722 (HD voice), then G.711 (PCMA/PCMU).
@@ -157,6 +169,11 @@ final class SipManager: ObservableObject {
     func register() {
         settings.save()
         guard settings.isComplete else { return }
+        // Saved by the user (or a setup link): try these credentials, even if the PBX rejected them before.
+        RejectedPassword.forget()
+        registrationProblem = nil
+        stopWhenCallsEnd = false
+        registeredSettings = settings
         unregister(removeOnly: true)
 
         // Another extension or PBX: the old extension list doesn't belong to it.
@@ -213,7 +230,8 @@ final class SipManager: ObservableObject {
         }
         core.clearAllAuthInfo()
         if !removeOnly {
-            isRegistered = false; registrationText = "Not registered"; registrationHint = nil
+            isRegistered = false; registrationText = "Not registered"
+            registrationProblem = nil; stopWhenCallsEnd = false
             // Signed out: the call recordings downloaded for this account go too.
             RecordingPlayer.shared.stop()
             RecordingsStore.shared.clear()
@@ -222,13 +240,21 @@ final class SipManager: ObservableObject {
         }
     }
 
-    private func handleRegistration(state: RegistrationState, message: String, forbidden: Bool) {
+    private func handleRegistration(state: RegistrationState, message: String, reason: Reason) {
         DispatchQueue.main.async {
+            // The account removed after a rejected password reports "None" on its way out: keep saying why.
+            if self.registrationProblem == .wrongPassword, state == .None || state == .Cleared { return }
             self.isRegistered = state == .Ok
-            // 403 before any password challenge: the PBX refuses this phone's network address (MikoPBX's
-            // intrusion protection, i.e. fail2ban, or a network filter), so a new password won't help.
+            if state == .Ok {
+                RejectedPassword.forget()
+                self.stopWhenCallsEnd = false
+            }
+            if state == .Failed, reason == .Unauthorized {
+                self.stopAfterRejectedPassword()
+                return
+            }
             if state != .Progress && state != .Refreshing {
-                self.registrationHint = forbidden ? Self.forbiddenHint : nil
+                self.registrationProblem = state == .Failed && reason == .Forbidden ? .refusedNetwork : nil
             }
             switch state {
             case .Ok: self.registrationText = "Registered"
@@ -238,6 +264,27 @@ final class SipManager: ObservableObject {
             @unknown default: self.registrationText = message
             }
         }
+    }
+
+    /// The PBX rejected the extension or password: 401 again after linphone answered its challenge. linphone
+    /// would try again every minute, and the app on each open and push. Each try counts as a failed sign-in,
+    /// and a few in a row make MikoPBX's intrusion protection ban this iPhone's address (from then on every
+    /// REGISTER gets 403 Forbidden, whatever the password). So stop until the user taps Save & register.
+    private func stopAfterRejectedPassword() {
+        registrationText = "Failed: wrong password"
+        registrationProblem = .wrongPassword
+        RejectedPassword.remember(registeredSettings ?? settings)
+        // During a call, the account carries the call's requests: stop once the calls are over.
+        if core.calls.contains(where: { ![.End, .Released, .Error].contains($0.state) }) {
+            stopWhenCallsEnd = true
+            return
+        }
+        stopWhenCallsEnd = false
+        appLog("SipPhone: the PBX rejected the password of \(registeredSettings?.username ?? settings.username), "
+            + "not trying again until Save & register")
+        // Forget the password first: removing the account sends an unREGISTER, which would sign in with it again.
+        core.clearAllAuthInfo()
+        unregister(removeOnly: true)
     }
 
     // MARK: - Push
@@ -343,11 +390,6 @@ final class SipManager: ObservableObject {
 
     func answer() { callKit.requestAnswer() }
 
-    static let forbiddenHint = "The PBX refuses this iPhone's network address, before it even checks the password. "
-        + "This usually means its intrusion protection blocked the address after failed sign-ins, or the extension "
-        + "only accepts some networks. Ask your administrator to unblock it (in MikoPBX: Network and Firewall → "
-        + "Intrusion protection) or to allow your network, then tap Save & register."
-
     private static func describe(_ code: Int) -> String {
         switch code {
         case 403: return "Forbidden"
@@ -418,6 +460,7 @@ final class SipManager: ObservableObject {
     /// Back to the keypad once no call is still going (calls that have ended don't count).
     private func returnToIdleIfNoCalls() {
         let live = core.calls.contains { ![.End, .Released, .Error].contains($0.state) }
+        if !live, stopWhenCallsEnd { stopAfterRejectedPassword() }
         guard !live, phase == .ended || phase == .active || phase == .outgoing || phase == .incoming else { return }
         phase = .idle; isMuted = false; isSpeakerOn = false; isOnHold = false; isHeldByRemote = false
     }

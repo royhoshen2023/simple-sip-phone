@@ -41,6 +41,8 @@ final class ExtensionDirectoryClient: NSObject, URLSessionDelegate {
     /// with the extension list. A wrong password stops the search: that address is the PBX.
     func fetch(_ settings: AccountSettings) async throws -> [DirectoryEntry] {
         guard settings.isComplete else { throw DirectoryError.notConfigured }
+        // The PBX rejected this password: another try is another failed sign-in towards a ban.
+        guard !RejectedPassword.matches(settings) else { throw DirectoryError.unauthorized }
         var candidates = settings.webBaseCandidates
         guard !candidates.isEmpty else { throw DirectoryError.notConfigured }
         if let saved = UserDefaults.standard.string(forKey: Self.workingBaseKey),
@@ -112,6 +114,7 @@ final class ExtensionDirectoryClient: NSObject, URLSessionDelegate {
 
     private func moduleRequest(_ path: String, query: [URLQueryItem], settings: AccountSettings,
                                timeout: TimeInterval) async throws -> URLRequest {
+        guard !RejectedPassword.matches(settings) else { throw DirectoryError.unauthorized }
         let base = try await workingBase(settings)
         guard var components = URLComponents(string: base.absoluteString + "/pbxcore/api/sipphone/" + path) else {
             throw DirectoryError.notConfigured

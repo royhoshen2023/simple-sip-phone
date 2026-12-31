@@ -203,7 +203,8 @@ the address the phone's REGISTER comes from, so a new password won't help:
 - **ACL `acl_fail2ban`:** MikoPBX's intrusion protection banned the address. Unban it under **Network and
   Firewall → Intrusion protection** (or `fail2ban-client unban <address>`). Failed SIP sign-ins cause bans,
   and so do failed sign-ins to the app's API (a wrong SIP password in the app). While an address is banned,
-  each refused attempt counts as another failure, so a phone that keeps retrying can stay banned.
+  each refused attempt counts as another failure, so a phone that keeps retrying can stay banned. From
+  version 0.0.8 the app stops trying after a rejected password, until the user taps Save & register.
   `grep -h "<address>" /storage/usbdisk1/mikopbx/log/asterisk/security_log | head` shows what started it.
 - **Any other ACL:** the extension's network filter, or a **Network firewall** rule (in Docker, MikoPBX
   applies these as Asterisk ACLs too), doesn't allow that network.

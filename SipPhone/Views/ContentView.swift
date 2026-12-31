@@ -60,7 +60,7 @@ struct AccountView: View {
                 } header: {
                     Text("Status")
                 } footer: {
-                    if let hint = sip.registrationHint { Text(hint) }
+                    if let problem = sip.registrationProblem { Text(problem.advice) }
                 }
                 Section("SIP account") {
                     TextField("Username / extension", text: $sip.settings.username)
@@ -106,8 +106,8 @@ struct DialerView: View {
                     Text(error).font(.caption).foregroundStyle(.red).multilineTextAlignment(.center)
                         .padding(.horizontal, 24)
                 }
-                if sip.registrationHint != nil {
-                    Text("The PBX refuses this network. See the Account tab.").font(.caption).foregroundStyle(.secondary)
+                if let problem = sip.registrationProblem {
+                    Text(problem.keypadNote).font(.caption).foregroundStyle(.secondary)
                 }
                 if let error = sip.lastCallError {
                     Text("Last call failed: \(error)").font(.caption).foregroundStyle(.red)

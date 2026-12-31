@@ -34,7 +34,9 @@ Check this list when preparing each new version; remove an item once it's done.
   goes to your voicemail or call forwarding, and shows as a missed call, instead of a banner in CarPlay
   that couldn't answer it."
   Also: "When the PBX refuses your network (Failed: Forbidden), the Account tab now says why and what
-  your administrator can do. The app now names itself to the PBX (SipPhone and its version)."
+  your administrator can do. After a wrong password, the app stops trying until you tap Save & register,
+  so repeated failed sign-ins can't get your iPhone blocked by the PBX. The app now names itself to the
+  PBX (SipPhone and its version)."
 
 ## Upload a build (every release)
 

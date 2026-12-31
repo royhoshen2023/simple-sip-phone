@@ -176,6 +176,8 @@ See [DEPLOY.md](DEPLOY.md) for TestFlight and App Store. The app icon's source i
 - `SIP/SipManager.swift`: linphone core, registration, dialing, mute, speaker, hold and DTMF (for example door-open codes on intercoms)
 - `SIP/CallKitManager.swift`: CallKit provider. It maps SIP call states to CallKit and handles answer, end, mute, hold and DTMF from the system UI, including "answered before the INVITE arrived" after a push
 - `SIP/AccountSettings.swift`: settings, with the password stored in the Keychain
+- `SIP/RegistrationProblem.swift`: what the Account tab says about a refused network (403) or a rejected password
+  (401), and the hash of a rejected password the app doesn't try again by itself
 - `Views/ContentView.swift`: account form, keypad and in-call screen
 - `App/MissedCallNotifier.swift`: missed-call notifications (banner, app-icon badge, "Call back")
 - `SIP/CallHistory.swift`, `Views/RecentsView.swift`: the Recents tab (call log saved on the device; missed calls show a badge)
@@ -193,6 +195,13 @@ See [DEPLOY.md](DEPLOY.md) for TestFlight and App Store. The app icon's source i
 
 ## Notes
 
+- **A rejected password stops the app trying.** When the PBX answers 401 even after linphone sent the password,
+  the app removes the account (forgetting the password first, so the unREGISTER isn't signed with it), says
+  "Failed: wrong password", and keeps a hash of those credentials. It doesn't try them again by itself: not
+  linphone's retry every minute, not on opening, relaunching or a push, not for the module's API. Each try
+  would be another failed sign-in, and a few make MikoPBX's intrusion protection (fail2ban) ban the phone's
+  address, after which every REGISTER gets 403 Forbidden. Save & register or a setup link tries again. During a
+  call it waits until the call ends.
 - Apple requires every VoIP push to produce a `reportNewIncomingCall`. Don't use VoIP pushes for anything else.
 - Optional: add a call icon (`iconTemplateImageData`) and a custom ringtone in `CallKitManager`.
 
