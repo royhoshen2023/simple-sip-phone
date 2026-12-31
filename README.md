@@ -123,6 +123,26 @@ While it's on, the PBX sends no push and treats calls to the extension as busy: 
 busy" call forwarding** in MikoPBX (for example voicemail), or the caller hears busy; queues pass it over. Desk
 phones' BLF shows the extension busy, and colleagues' apps show "Do not disturb". Details: the module's README.
 
+## Setup links
+
+The Simple Sip Phone module (1.11.0 or later) makes a link that sets up the app for an extension: the admin sends
+it by Messages, WhatsApp or email, or shows it as a QR code. Tapping it (SipPhone 0.0.7 or later) opens the app with
+a **Set up** sheet showing the extension, server and transport; **Set up** saves the account and registers, then
+shows the Account tab. A link without a password fills in the rest for the user to type it.
+
+```
+https://www.simplesipphone.app/setup/#v=1&s=<server>&u=<extension>&p=<SIP password>&t=udp|tcp&n=<name>
+```
+
+- It's a universal link: `applinks:www.simplesipphone.app` in the entitlements, and the website's
+  `website/well-known/apple-app-site-association` names this app (team and bundle ID) for `/setup/`. iOS reads that
+  file when the app is installed, so with your own build, change the team and bundle ID there too.
+- Without the app, the link opens the website's setup page, with the App Store badge and the account's details
+  (never the password). Its **Open in Simple Sip Phone** button uses `simplesipphone://setup#...`, the app's URL scheme.
+- The part after `#` never reaches a web server. The password then lives only in the Keychain, like a typed one.
+- Parsing: `SipPhone/SIP/SetupLink.swift`; the sheet: `SipPhone/Views/SetupLinkView.swift`. A link opened during a
+  call waits until the call ends.
+
 ## CarPlay and Siri
 
 - **CarPlay**: SipPhone shows up on the car's screen with a **Recents** tab and an **Extensions** tab (with live

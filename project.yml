@@ -49,6 +49,11 @@ targets:
         INIntentsSupported: [INStartCallIntent]
         NSUserActivityTypes: [INStartCallIntent]
         # Other names Siri should accept for the app ("call 203 with Sip Phone"). Example phrases: en.lproj/AppIntentVocabulary.plist.
+        # simplesipphone://setup#... : the "Open in Simple Sip Phone" button on the website's setup page,
+        # for when a setup link didn't open the app by itself (SetupLink.swift).
+        CFBundleURLTypes:
+          - CFBundleURLName: com.royhoshen2023.sipphone.setup
+            CFBundleURLSchemes: [simplesipphone]
         INAlternativeAppNames:
           - INAlternativeAppName: Sip Phone
           - INAlternativeAppName: Simple Sip Phone
@@ -70,6 +75,10 @@ targets:
         com.apple.developer.siri: true
         # Granted by Apple (CarPlay communication app): SipPhone on the car screen.
         com.apple.developer.carplay-communication: true
+        # Setup links from the MikoPBX module open the app (universal links). The website's
+        # website/well-known/apple-app-site-association names this app for /setup/.
+        com.apple.developer.associated-domains:
+          - applinks:www.simplesipphone.app
     # Shared scheme "SipPhone", written on every `xcodegen generate` (also what Xcode Cloud builds).
     scheme: {}
     configFiles:
@@ -87,4 +96,4 @@ targets:
         SUPPORTS_MACCATALYST: NO
         # Raise MARKETING_VERSION for each release and CURRENT_PROJECT_VERSION for every upload.
         MARKETING_VERSION: "0.0.7"
-        CURRENT_PROJECT_VERSION: "56"
+        CURRENT_PROJECT_VERSION: "57"

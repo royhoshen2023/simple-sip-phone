@@ -30,8 +30,13 @@ For a phone app that talks to your own MikoPBX, **TestFlight** is usually the ri
 
 Check this list when preparing each new version; remove an item once it's done.
 
-- 0.0.7: put the TCP fix in What's New, e.g. "TCP accounts reconnect at once when you open the app
-  or a call wakes it, instead of showing Registering… for half a minute."
+- 0.0.7: put the TCP fix and setup links in What's New, e.g. "Setup links: your PBX administrator can
+  send you a link that sets up the app in one tap (needs the Simple Sip Phone module 1.11.0). TCP accounts
+  reconnect at once when you open the app or a call wakes it, instead of showing Registering… for half a
+  minute."
+- 0.0.7: the build adds the Associated Domains capability. With Automatic signing Xcode turns it on for the
+  App ID; if the archive fails on the provisioning profile, turn on **Associated Domains** for
+  com.royhoshen2023.sipphone in Certificates, Identifiers & Profiles → Identifiers, then archive again.
 
 ## Upload a build (every release)
 

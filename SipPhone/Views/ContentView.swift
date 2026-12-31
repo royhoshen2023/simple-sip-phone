@@ -35,6 +35,11 @@ struct ContentView: View {
                 tab = .recents
                 notifier.openRecents = false
             }
+            // A setup link was opened (shown only here, so it waits while a call is going on).
+            .sheet(item: $sip.pendingSetup) { link in
+                SetupLinkView(link: link) { tab = .account }
+                    .environmentObject(sip)
+            }
         } else {
             InCallView()
         }

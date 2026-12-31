@@ -32,6 +32,8 @@ final class SipManager: ObservableObject {
     /// Why the last call failed (SIP status code and reason), shown on the keypad screen.
     @Published private(set) var lastCallError: String?
     @Published var settings = AccountSettings.load()
+    /// A setup link that was opened and waits for the user to confirm it (SetupLinkView, shown once no call is going on).
+    @Published var pendingSetup: SetupLink?
 
     private(set) var core: Core!
     private var coreDelegate: CoreDelegate!
@@ -110,6 +112,38 @@ final class SipManager: ObservableObject {
         ordered.sort { (preferred.firstIndex(of: $0.mimeType.uppercased()) ?? 99) < (preferred.firstIndex(of: $1.mimeType.uppercased()) ?? 99) }
         core.audioPayloadTypes = ordered + rest
         appLog("SipPhone: audio codecs: \(ordered.map { $0.mimeType }.joined(separator: ", "))")
+    }
+
+    // MARK: - Setup links
+
+    /// A link opened the app (a tapped setup link, or the website's setup page): ask the user to confirm it.
+    /// Returns false for links that aren't setup links.
+    @discardableResult
+    func openSetupLink(_ url: URL) -> Bool {
+        guard let link = SetupLink(url: url) else {
+            if url.path.contains("setup") || url.scheme == SetupLink.scheme {
+                appLog("SipPhone: a setup link was opened but its details are missing or not usable")
+            }
+            return false
+        }
+        appLog("SipPhone: setup link opened for \(link.username)@\(link.server) (\(link.transport.rawValue))")
+        DispatchQueue.main.async { self.pendingSetup = link }
+        return true
+    }
+
+    /// The user confirmed a setup link: use its account and register. Without a password in the link the
+    /// account is filled in but not saved, for the user to type the password and tap Save & register.
+    func applySetup(_ link: SetupLink) {
+        var account = settings
+        account.username = link.username
+        account.domain = link.server
+        account.transport = link.transport
+        account.password = link.password
+        settings = account
+        pendingSetup = nil
+        guard !link.password.isEmpty else { return }
+        appLog("SipPhone: registering \(link.username)@\(link.server) from a setup link")
+        register()
     }
 
     // MARK: - Registration
