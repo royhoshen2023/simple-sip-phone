@@ -238,6 +238,7 @@ final class SipManager: ObservableObject {
     func appBecameActive() {
         guard started, core.defaultAccount != nil else { return }
         appLog("SipPhone: app became active, renewing the registration")
+        reconnectIfStale()
         core.refreshRegisters()
         // Do Not Disturb may have been changed elsewhere (another device, the PBX).
         let account = settings
@@ -249,7 +250,23 @@ final class SipManager: ObservableObject {
         // Force a fresh REGISTER even if linphone thinks it is still registered: while the app was
         // suspended the PBX may have dropped the contact, and it waits for this REGISTER before dialing.
         appLog("SipPhone: push woke the app, re-registering (account state: \(core.defaultAccount?.state ?? .None))")
+        reconnectIfStale()
         core.refreshRegisters()
+    }
+
+    /// Over TCP, the registration and the status subscriptions share one connection to the PBX. While the
+    /// app sleeps, iOS can close that connection, or the network can drop it without either side noticing.
+    /// A REGISTER sent on a dead connection waited about 30 seconds to time out before linphone opened a
+    /// new one, so the app showed "Registering…" or failed, and a call's push could run out of time first.
+    /// linphone's own push check finds a dead connection at once: it sends a keep-alive and, unless a call
+    /// is going on, closes connections that have received nothing for 2 minutes (the PBX sends a keep-alive
+    /// every 90 seconds, so a working one has). The REGISTER after it then goes out on a new connection.
+    /// UDP has no connection to lose, so it is left as it was.
+    private func reconnectIfStale() {
+        guard core.defaultAccount?.params?.transport == .Tcp else { return }
+        appLog("SipPhone: checking the TCP connection to the PBX")
+        // No Call-ID: the push carries the PBX's call id, not the SIP one. Never nil (linphone needs a string).
+        core.processPushNotification(callId: "")
     }
 
     // MARK: - Calls

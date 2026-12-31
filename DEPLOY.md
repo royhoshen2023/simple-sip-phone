@@ -30,7 +30,8 @@ For a phone app that talks to your own MikoPBX, **TestFlight** is usually the ri
 
 Check this list when preparing each new version; remove an item once it's done.
 
-- None right now.
+- 0.0.7: put the TCP fix in What's New, e.g. "TCP accounts reconnect at once when you open the app
+  or a call wakes it, instead of showing Registering… for half a minute."
 
 ## Upload a build (every release)
 
