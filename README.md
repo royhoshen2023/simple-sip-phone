@@ -5,6 +5,11 @@ registers with a SIP server or calls an IP phone directly. Incoming calls show t
 through CallKit**: full-screen on the lock screen, a banner on the Home Screen, plus the Dynamic Island,
 Bluetooth headsets, CarPlay and Recents.
 
+[![Download on the App Store](website/assets/badges/app-store-black.svg)](https://apps.apple.com/app/simple-sip-phone/id6849597540)
+
+**Simple Sip Phone** is free on the [App Store](https://apps.apple.com/app/simple-sip-phone/id6849597540).
+Website, setup guide and help: [www.simplesipphone.app](https://www.simplesipphone.app).
+
 ## Build
 
 You need a Mac with Xcode 15 or later and a real iPhone (CallKit and VoIP push don't work in the Simulator).
