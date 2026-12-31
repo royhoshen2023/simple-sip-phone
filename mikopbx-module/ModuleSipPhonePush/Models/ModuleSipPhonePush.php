@@ -80,6 +80,21 @@ class ModuleSipPhonePush extends ModulesModelsBase
      */
     public $recordings_extensions;
 
+    /**
+     * Setup links (Lib/SetupLink): the address phones use for SIP, as last entered on the page.
+     * Empty: a guess from the network settings.
+     *
+     * @Column(type="string", nullable=true)
+     */
+    public $link_server;
+
+    /**
+     * Setup links: 'udp' or 'tcp', as last chosen on the page.
+     *
+     * @Column(type="string", nullable=true)
+     */
+    public $link_transport;
+
     public function initialize(): void
     {
         $this->setSource('m_ModuleSipPhonePush');

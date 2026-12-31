@@ -98,6 +98,30 @@ The app uses `GET /pbxcore/api/sipphone/dnd` (answers `dnd: true/false`) and `PO
 (`SipPhoneDND/<extension>`), so it survives restarts and module updates; while the module is turned off it has no
 effect. `diagnose.php <extension>` shows it. To turn it off from the PBX: `asterisk -rx 'database del SipPhoneDND 201'`.
 
+## Setup links (v1.11.0)
+
+Under **Set up a phone with a link** on the module's page, choose an extension, check **Address phones use for SIP**
+(a host name or IPv4 address, with `:port` if it isn't 5060) and the transport, and click **Make link**. Send the
+message by Messages, WhatsApp or email, or let the user scan the QR code with the iPhone's Camera. On an iPhone with
+SipPhone 0.0.7 or later, the link opens the app with the account filled in, and one tap on **Set up** registers it.
+Without the app, it opens a page on the website with the App Store badge.
+
+```
+https://www.simplesipphone.app/setup/#v=1&s=<server>&u=<extension>&p=<SIP password>&t=udp|tcp&n=<name>
+```
+
+- Every value is percent-encoded. The part after `#` never reaches a web server: iOS hands the whole link to the app
+  (a universal link: the website's `.well-known/apple-app-site-association` names the app), and without the app the
+  setup page shows the account but not the password.
+- **The link holds the SIP password.** Anyone who has the message, a forward of it or a chat backup can register as
+  that extension. Changing the extension's SIP password is what makes an old link stop working.
+- The address starts as a guess from MikoPBX's network settings (the internet interface's external host name or IP
+  with the external SIP port, else its own IP), then the last one used. An extension that MikoPBX limits to UDP or TCP
+  gets a link with that transport; one set to TLS gets none, as the app doesn't do TLS.
+- The links are made only on the module's page, signed in as an admin: there is no API for them. The QR code is
+  drawn in the browser by [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator) (MIT,
+  `public/assets/js/qrcode.js`, unchanged).
+
 ## Requirements
 
 - MikoPBX 2024.1 or later, reachable by the iPhone (Wi-Fi or internet).

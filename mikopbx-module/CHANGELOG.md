@@ -3,6 +3,16 @@
 Download a version from the [Releases page](https://github.com/royhoshen2023/sip-client-ios/releases/latest).
 Install it in MikoPBX under **Modules → Install from file**, then enable it. An update keeps its settings.
 
+## 1.11.0
+
+- **Setup links.** A new **Set up a phone with a link** section on the module's page makes a link that sets up the
+  SipPhone app for an extension: choose the extension, check the address phones use for SIP and the transport, and
+  click **Make link**. Copy the message into Messages, WhatsApp or an email, or let the user scan the QR code with the
+  iPhone's Camera. Tapping it opens the app (0.0.7 or later) with the account filled in, and one tap on **Set up**
+  registers it; without the app, it opens a page with the App Store badge. The link contains the extension's SIP
+  password, so send it only to the person who uses that extension; changing the SIP password stops old links.
+  An extension limited to UDP or TCP in MikoPBX gets a link with that transport.
+
 ## 1.10.0
 
 - **Recordings for some extensions only.** Under **Let app users play recordings of their own calls**,

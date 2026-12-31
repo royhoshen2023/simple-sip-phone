@@ -1,4 +1,4 @@
-/* global globalRootUrl, globalTranslate, Form */
+/* global globalRootUrl, globalTranslate, Form, qrcode */
 var ModuleSipPhonePush = {
 	$formObj: $('#module-sip-phone-push-form'),
 	$mode: $('#push_mode'),
@@ -89,6 +89,120 @@ var ModuleSipPhonePush = {
 	},
 };
 
+// "Set up a phone with a link": asks the PBX for an extension's setup link (makeLinkAction), then
+// shows the message to send, Copy buttons and a QR code of the link. Not part of the settings form.
+var SipPhoneSetupLinks = {
+	link: '',
+
+	initialize: function () {
+		if (!$('#setup-link-form').length) {
+			return;
+		}
+		// A link shown for another extension, address or transport must not be copied by mistake.
+		$('#link-extension-dropdown').dropdown({ fullTextSearch: true, onChange: SipPhoneSetupLinks.hide });
+		$('#link_transport').dropdown({ onChange: SipPhoneSetupLinks.hide });
+		$('#link_server').on('input', SipPhoneSetupLinks.hide);
+		$('#make-link-button').on('click', SipPhoneSetupLinks.make);
+		$('#copy-link-message').on('click', function () {
+			SipPhoneSetupLinks.copy($('#link-message').val());
+		});
+		$('#copy-link-url').on('click', function () {
+			SipPhoneSetupLinks.copy(SipPhoneSetupLinks.link);
+		});
+	},
+
+	hide: function () {
+		SipPhoneSetupLinks.link = '';
+		$('#link-result').hide();
+		$('#link-message').val('');
+		$('#link-qr').empty();
+	},
+
+	make: function () {
+		var $button = $('#make-link-button');
+		$('#link-error').hide();
+		SipPhoneSetupLinks.hide();
+		$button.addClass('loading disabled');
+		$.ajax({
+			url: globalRootUrl + 'module-sip-phone-push/module-sip-phone-push/makeLink',
+			method: 'POST',
+			dataType: 'json',
+			data: {
+				extension: $('#link_extension').val(),
+				server: $('#link_server').val(),
+				transport: $('#link_transport').val(),
+			},
+		}).done(function (response) {
+			if (!response || response.success !== true || !response.link) {
+				SipPhoneSetupLinks.fail(response && response.error ? response.error : globalTranslate.module_sipphonepush_LinkFailed);
+				return;
+			}
+			SipPhoneSetupLinks.show(response);
+		}).fail(function () {
+			SipPhoneSetupLinks.fail(globalTranslate.module_sipphonepush_LinkFailed);
+		}).always(function () {
+			$button.removeClass('loading disabled');
+		});
+	},
+
+	fail: function (text) {
+		$('#link-error').text(text).show();
+	},
+
+	show: function (response) {
+		// The extension may allow only one transport: show the one the link uses. (Changing the
+		// dropdown hides the result, so it comes first.)
+		if (response.transport && $('#link_transport').val() !== response.transport) {
+			$('#link_transport').dropdown('set selected', response.transport);
+		}
+		SipPhoneSetupLinks.link = response.link;
+		$('#link-message').val(response.text);
+		$('#link-note').text(response.note || '').toggle(!!response.note);
+		$('#link-copied').hide();
+		$('#link-qr').empty();
+		if (typeof qrcode === 'function') {
+			qrcode.stringToBytes = qrcode.stringToBytesFuncs['UTF-8'];
+			var qr = qrcode(0, 'M');
+			qr.addData(response.link, 'Byte');
+			qr.make();
+			$('#link-qr').html(qr.createSvgTag({ cellSize: 4, margin: 4, scalable: true }));
+		}
+		$('#link-result').show();
+	},
+
+	copy: function (text) {
+		if (!text) {
+			return;
+		}
+		var done = function () {
+			$('#link-copied').stop(true, true).show().delay(2000).fadeOut();
+		};
+		if (navigator.clipboard && window.isSecureContext) {
+			navigator.clipboard.writeText(text).then(done, function () {
+				SipPhoneSetupLinks.copyBySelecting(text, done);
+			});
+		} else {
+			SipPhoneSetupLinks.copyBySelecting(text, done);
+		}
+	},
+
+	// For pages served over plain http, where the Clipboard API isn't available.
+	copyBySelecting: function (text, done) {
+		var $area = $('<textarea readonly></textarea>').val(text)
+			.css({ position: 'fixed', top: 0, left: 0, opacity: 0 }).appendTo('body');
+		$area[0].select();
+		try {
+			if (document.execCommand('copy')) {
+				done();
+			}
+		} catch (e) {
+			// Nothing more to try: the admin can still select the message by hand.
+		}
+		$area.remove();
+	},
+};
+
 $(document).ready(function () {
 	ModuleSipPhonePush.initialize();
+	SipPhoneSetupLinks.initialize();
 });

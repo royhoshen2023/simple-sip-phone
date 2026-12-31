@@ -7,6 +7,7 @@ use MikoPBX\AdminCabinet\Providers\AssetProvider;
 use MikoPBX\Common\Models\Extensions;
 use Modules\ModuleSipPhonePush\App\Forms\ModuleSipPhonePushForm;
 use Modules\ModuleSipPhonePush\Lib\RecordingAccess;
+use Modules\ModuleSipPhonePush\Lib\SetupLink;
 use Modules\ModuleSipPhonePush\Models\ModuleSipPhonePush;
 use Modules\ModuleSipPhonePush\Models\PushTokens;
 
@@ -28,6 +29,7 @@ class ModuleSipPhonePushController extends BaseController
     {
         $this->assets->collection(AssetProvider::FOOTER_JS)
             ->addJs('js/pbx/main/form.js', true)
+            ->addJs('js/cache/' . $this->moduleUniqueID . '/qrcode.js', true)
             ->addJs('js/cache/' . $this->moduleUniqueID . '/module-sip-phone-push-index.js', true);
 
         $settings = ModuleSipPhonePush::findFirst();
@@ -50,6 +52,8 @@ class ModuleSipPhonePushController extends BaseController
         }
         $this->view->devices = $devices;
         $this->view->recordingChoices = self::extensionChoices();
+        $this->view->linkServer = trim((string)$settings->link_server) ?: SetupLink::suggestedServer();
+        $this->view->linkTransport = $settings->link_transport === 'tcp' ? 'tcp' : 'udp';
 
         $this->view->pick('Modules/' . $this->moduleUniqueID . '/ModuleSipPhonePush/index');
     }
@@ -83,6 +87,44 @@ class ModuleSipPhonePushController extends BaseController
         $record->recordings_extensions = RecordingAccess::normalize($data['recordings_extensions'] ?? '');
 
         $this->saveEntity($record);
+    }
+
+    /**
+     * Makes a setup link for an extension (AJAX from the settings page, signed in as an admin only):
+     * {success, link, text, transport, note} or {success: false, error}. The address and transport are kept
+     * for next time. See Lib/SetupLink.
+     */
+    public function makeLinkAction(): void
+    {
+        if (!$this->request->isPost()) {
+            return;
+        }
+        try {
+            $result = SetupLink::make(
+                (string)$this->request->getPost('extension'),
+                (string)$this->request->getPost('server'),
+                (string)$this->request->getPost('transport')
+            );
+        } catch (\InvalidArgumentException $e) {
+            $this->view->success = false;
+            $this->view->error = $e->getMessage();
+            return;
+        }
+
+        $record = ModuleSipPhonePush::findFirst();
+        if ($record === null) {
+            $record = new ModuleSipPhonePush();
+            $record->wait_seconds = 20;
+        }
+        $record->link_server = SetupLink::normalizeServer((string)$this->request->getPost('server'));
+        $record->link_transport = $result['transport'];
+        $record->save();
+
+        $this->view->success = true;
+        $this->view->link = $result['link'];
+        $this->view->text = $result['message'];
+        $this->view->transport = $result['transport'];
+        $this->view->note = $result['note'];
     }
 
     /**

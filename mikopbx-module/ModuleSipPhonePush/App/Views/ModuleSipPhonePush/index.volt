@@ -79,6 +79,63 @@
     {{ partial("partials/submitbutton", ['indexurl': 'module-sip-phone-push/module-sip-phone-push/index']) }}
 </form>
 
+<h4 class="ui dividing header">{{ t._('module_sipphonepush_LinkHeader') }}</h4>
+<div class="ui message">{{ t._('module_sipphonepush_LinkInfo') }}</div>
+<div class="ui large form" id="setup-link-form">
+    <div class="fields">
+        <div class="five wide field">
+            <label>{{ t._('module_sipphonepush_LinkExtension') }}</label>
+            <div class="ui fluid search selection dropdown" id="link-extension-dropdown">
+                <input type="hidden" id="link_extension">
+                <i class="dropdown icon"></i>
+                <div class="default text">{{ t._('module_sipphonepush_LinkExtensionPlaceholder') }}</div>
+                <div class="menu">
+                    {% for choice in recordingChoices %}
+                        <div class="item" data-value="{{ choice['number']|e }}">{{ choice['number']|e }}{% if choice['name'] != '' %} {{ choice['name']|e }}{% endif %}</div>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+        <div class="six wide field">
+            <label>{{ t._('module_sipphonepush_LinkServer') }}</label>
+            <input type="text" id="link_server" value="{{ linkServer|e }}" placeholder="pbx.example.com" autocomplete="off" spellcheck="false">
+        </div>
+        <div class="three wide field">
+            <label>{{ t._('module_sipphonepush_LinkTransport') }}</label>
+            <select class="ui selection dropdown" id="link_transport">
+                <option value="udp"{% if linkTransport == 'udp' %} selected{% endif %}>UDP</option>
+                <option value="tcp"{% if linkTransport == 'tcp' %} selected{% endif %}>TCP</option>
+            </select>
+        </div>
+    </div>
+    <button type="button" class="ui blue button" id="make-link-button"><i class="linkify icon"></i> {{ t._('module_sipphonepush_LinkMake') }}</button>
+    <div class="ui error message" id="link-error" style="display: none;"></div>
+</div>
+
+<div id="link-result" style="display: none; margin-top: 1.5em;">
+    <div class="ui warning message">{{ t._('module_sipphonepush_LinkWarning') }}</div>
+    <div class="ui info message" id="link-note" style="display: none;"></div>
+    <div class="ui stackable grid">
+        <div class="ten wide column">
+            <div class="ui form">
+                <div class="field">
+                    <label>{{ t._('module_sipphonepush_LinkMessage') }}</label>
+                    <textarea id="link-message" rows="4" readonly spellcheck="false"></textarea>
+                </div>
+            </div>
+            <div style="margin-top: 1em;">
+                <button type="button" class="ui button" id="copy-link-message"><i class="copy icon"></i> {{ t._('module_sipphonepush_LinkCopyMessage') }}</button>
+                <button type="button" class="ui basic button" id="copy-link-url"><i class="linkify icon"></i> {{ t._('module_sipphonepush_LinkCopyLink') }}</button>
+                <span class="ui green text" id="link-copied" style="display: none; margin-left: .5em;">{{ t._('module_sipphonepush_LinkCopied') }}</span>
+            </div>
+        </div>
+        <div class="six wide column center aligned">
+            <div id="link-qr" style="max-width: 260px; margin: 0 auto; background: #fff; padding: 8px;"></div>
+            <p style="margin-top: .6em;">{{ t._('module_sipphonepush_LinkQrHint') }}</p>
+        </div>
+    </div>
+</div>
+
 <h4 class="ui dividing header">{{ t._('module_sipphonepush_DevicesHeader') }}</h4>
 {% if devices|length == 0 %}
     <p>{{ t._('module_sipphonepush_NoDevices') }}</p>
