@@ -148,6 +148,11 @@ https://www.simplesipphone.app/setup/#v=1&s=<server>&u=<extension>&p=<SIP passwo
 - **CarPlay**: SipPhone shows up on the car's screen with a **Recents** tab and an **Extensions** tab (with live
   status). Tap a row to call. The call then runs on the car's own call screen through CallKit, like incoming calls.
   Settings stay on the iPhone. Code: `CarPlay/CarPlaySceneDelegate.swift`.
+- **Focus (Driving)**: iOS often turns on the Driving Focus with CarPlay, and a Focus can stop a caller from ringing
+  (CallKit refuses the call with `filteredByDoNotDisturb`). Since 0.0.8 the app then turns the call away as busy
+  (486), so MikoPBX applies the extension's "on busy" forwarding or voicemail, Recents shows a missed call, and the
+  Keypad says which setting to change. (0.0.7 and earlier rang inside the app and posted a "tap to answer" banner,
+  which CarPlay showed but couldn't answer.) To take calls in the car, allow calls from Everyone in the Focus.
 - **Siri**: "Hey Siri, call 203 with SipPhone" or "call Reception with SipPhone". Spoken names are matched against
   the extension list. Tapping a SipPhone call in the Phone app's Recents also calls back through SipPhone. Code:
   `SIP/CallIntentHandler.swift`. Siri's example phrases are in `Resources/en.lproj/AppIntentVocabulary.plist`;

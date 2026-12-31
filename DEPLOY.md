@@ -30,7 +30,9 @@ For a phone app that talks to your own MikoPBX, **TestFlight** is usually the ri
 
 Check this list when preparing each new version; remove an item once it's done.
 
-- None right now.
+- 0.0.8: put the Focus fix in What's New, e.g. "A call that a Focus such as Driving doesn't let ring now
+  goes to your voicemail or call forwarding, and shows as a missed call, instead of a banner in CarPlay
+  that couldn't answer it."
 
 ## Upload a build (every release)
 

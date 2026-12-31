@@ -177,6 +177,20 @@ final class CallKitManager: NSObject, CXProviderDelegate {
             if code == .filteredByBlockList {
                 try? call.decline(reason: .Declined)
                 self.reset()
+            } else if code == .filteredByDoNotDisturb {
+                // A Focus doesn't let this caller ring, typically the Driving Focus, which iOS turns on with
+                // CarPlay. Ringing in the app anyway didn't work there: CarPlay showed only the "tap to answer"
+                // banner, and tapping it opened the app's CarPlay lists, where a call can't be answered. So turn
+                // the call away as busy, like the PBX's Do Not Disturb: MikoPBX applies the extension's "on busy"
+                // forwarding (voicemail, a mobile) or the caller hears busy, and Recents shows a missed call
+                // (CallHistory counts a call declined as busy as missed).
+                DispatchQueue.main.async {
+                    appLog("SipPhone: a Focus stopped the call from \(remote), declining it as busy (486)")
+                    try? call.decline(reason: .Busy)
+                    self.reset()
+                    self.sip.reportProblem("A Focus (such as Driving) stopped a call from \(remote). To take calls, "
+                        + "allow calls from Everyone in that Focus, in Settings → Focus.")
+                }
             } else {
                 // Keep the call alive and let the in-app screen ring instead.
                 self.sip.reportProblem("CallKit: \(why) – answer in the app")
