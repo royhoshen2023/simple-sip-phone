@@ -32,10 +32,21 @@ or two (the app asked for an hour, and Asterisk allows at most 2 hours by defaul
 registered from the app, the module turns qualify off (`qualify_frequency = 0`,
 `remove_unavailable = no`) and accepts registrations of up to 7 days (`maximum_expiration = 604800`; SipPhone 0.0.5 and later
 ask for that). So the extension stays online (BLF idle) while the app sleeps, every incoming call and
-every app launch renews it, and calls still wake the phone with a push. If the iPhone is switched off
-or the app deleted, the extension shows online until the registration runs out, and calls to it end in
-no-answer handling instead of "unavailable". The module checks every minute that Asterisk uses these
-settings and reloads PJSIP if not (at most once an hour).
+every app launch renews it, and calls still wake the phone with a push. If the iPhone is switched off,
+the extension shows online until the registration runs out, and calls to it end in no-answer handling
+instead of "unavailable". The module checks every minute that Asterisk uses these settings and reloads
+PJSIP if not (at most once an hour).
+
+**When the app is deleted (v1.12.0):** iOS gives an app no chance to unregister when it's deleted, but
+Apple then refuses pushes to it (HTTP 410). At the next call to the extension, the module forgets that
+iPhone's push tokens and removes its registration, so the extension shows as unregistered (offline) in
+MikoPBX, on BLF and in the app's Extensions tab, and the call goes straight to the extension's other
+phones or its "unavailable" handling. The extension itself and its settings stay as they are, as do its
+other phones' registrations. Apple can accept the first push after the app is deleted, so it can take
+two calls. Asterisk has no command to remove one registration, so the module marks that contact as
+expired in Asterisk's database (`registrar/contact/<id>`): Asterisk stops calling it at once and removes
+it within 30 seconds, as when a registration runs out. Installing the app again and signing in registers
+as usual.
 
 Extensions without the app are not affected: no token, no push, no wait. Extensions already on a
 call or ringing are not pushed.

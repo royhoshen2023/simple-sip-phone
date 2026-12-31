@@ -244,6 +244,81 @@ class PushSender
         $record?->delete();
     }
 
+    /**
+     * Apple says the app behind this token is gone (HTTP 410: deleted from the iPhone, or the phone was
+     * erased). Forgets the token and removes that iPhone's registration, so the extension shows as
+     * unregistered (or in the state of its other phones) instead of reachable for up to 7 days. The
+     * extension itself, its settings and its other phones are left as they are.
+     *
+     * Asterisk has no command to remove one registration, so the contact is marked as expired in
+     * Asterisk's database (family registrar/contact, a JSON object per contact): Asterisk leaves an
+     * expired contact out of calls at once, and its registrar deletes it within 30 seconds the same way
+     * as a registration that ran out, with the usual status and BLF updates.
+     *
+     * The extension's other stored tokens that no current registration carries go too. They're from
+     * this phone's earlier installs or builds: a push only reaches one of them once the newer ones are
+     * gone, so they would keep the extension shown as free (see WakeState) until each failed a call.
+     */
+    public static function forgetDevice(string $extension, string $token): void
+    {
+        self::forgetToken($extension, $token);
+        $removed = 0;
+        $live = [];
+        try {
+            $am = Util::getAstManager('off');
+            foreach ($am->getPjSipPeerContacts($extension) as $contact) {
+                $target = self::parsePushParams(trim((string)($contact['URI'] ?? ''), '<> '));
+                if ($target === null) {
+                    continue;
+                }
+                if ($target['token'] !== $token) {
+                    $live[$target['token']] = true;
+                } elseif (self::expireContact($am, (string)($contact['ID'] ?? ''))) {
+                    $removed++;
+                }
+            }
+        } catch (\Throwable $e) {
+            SystemMessages::sysLogMsg(self::LOG_TAG, 'Removing the registration failed: ' . $e->getMessage(), LOG_WARNING);
+        }
+        foreach (PushTokens::find(['conditions' => 'extension = :ext:', 'bind' => ['ext' => $extension]]) as $record) {
+            if (!isset($live[(string)$record->token])) {
+                $record->delete();
+            }
+        }
+        $short = substr($token, 0, 8);
+        SystemMessages::sysLogMsg(self::LOG_TAG, "Apple says the app behind token {$short}… is no longer on the iPhone: "
+            . ($removed > 0 ? "removed that iPhone's registration of {$extension}" : "forgot it (no registration of {$extension} had it)"),
+            LOG_WARNING);
+        WakeState::refresh([$extension]);
+    }
+
+    /**
+     * Marks a registration (contact) as expired in Asterisk's database; see forgetDevice. Only
+     * registered contacts ("<aor>;@<hash>"), never ones written in the configuration ("<aor>@@<hash>").
+     *
+     * @param \MikoPBX\Core\Asterisk\AsteriskManager $am
+     */
+    private static function expireContact($am, string $id): bool
+    {
+        if (!preg_match('/^[^\s;@]+;@[0-9a-f]+$/', $id)) {
+            return false;
+        }
+        $value = (string)($am->DBGet('registrar/contact', $id)['data']['DBGetResponse'][0]['Val'] ?? '');
+        $fields = json_decode($value, true);
+        // Asterisk reads the object back only if every value is a string: leave anything else alone.
+        if (!is_array($fields) || !isset($fields['expiration_time'])
+            || array_filter($fields, static fn($field) => !is_string($field)) !== []) {
+            SystemMessages::sysLogMsg(self::LOG_TAG, "Contact {$id} isn't stored as expected, left as it is", LOG_WARNING);
+            return false;
+        }
+        $fields['expiration_time'] = (string)(time() - 1);
+        $json = json_encode($fields, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+        if ($json === false || preg_match('/[\x00-\x1f]/', $json)) {
+            return false;   // a line break would end the AMI header
+        }
+        return ($am->DBPut('registrar/contact', $id, $json)['Response'] ?? '') === 'Success';
+    }
+
     /** @return array<string, int> contact URI => registration expiry */
     public static function snapshot(array $contacts): array
     {
@@ -323,6 +398,8 @@ class PushSender
             $result = $this->send($target, $payload);
             if ($result === 'ok') {
                 $sent = true;
+            } elseif ($result === 'gone') {
+                self::forgetDevice($extension, $target['token']);
             } elseif ($result === 'invalid') {
                 self::forgetToken($extension, $target['token']);
             }
@@ -331,7 +408,8 @@ class PushSender
     }
 
     /**
-     * @return string 'ok', 'invalid' (token should be forgotten) or 'error'
+     * @return string 'ok', 'gone' (HTTP 410: the app is no longer on that iPhone), 'invalid' (Apple refuses
+     *                the token, e.g. for another app or environment: forget it) or 'error'
      */
     public function send(array $target, array $payload): string
     {
@@ -350,7 +428,10 @@ class PushSender
         if (!$relay && ($reason === 'ExpiredProviderToken' || $reason === 'InvalidProviderToken')) {
             @unlink(self::jwtCachePath());
         }
-        if ($code === 410 || in_array($reason, ['BadDeviceToken', 'Unregistered', 'DeviceTokenNotForTopic'], true)) {
+        if ($code === 410) {
+            return 'gone';
+        }
+        if (in_array($reason, ['BadDeviceToken', 'Unregistered', 'DeviceTokenNotForTopic'], true)) {
             return 'invalid';
         }
         return 'error';

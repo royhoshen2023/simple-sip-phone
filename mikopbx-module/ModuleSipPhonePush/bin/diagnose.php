@@ -138,7 +138,8 @@ if ($extension !== '' && $action === 'push') {
                 'caller' => 'test', 'callerName' => 'SipPhone test', 'sentAt' => time()];
     foreach ($targets as $t) {
         $result = $sender->send($t, $payload);
-        line(substr($t['token'], 0, 8) . '…', "{$result} ({$sender->lastResult})");
+        line(substr($t['token'], 0, 8) . '…', "{$result} ({$sender->lastResult})"
+            . ($result === 'gone' ? ': the app is no longer on that iPhone; the next call removes its registration' : ''));
     }
 }
 

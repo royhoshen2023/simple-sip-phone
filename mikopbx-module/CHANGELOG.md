@@ -3,6 +3,14 @@
 Download a version from the [Releases page](https://github.com/royhoshen2023/sip-client-ios/releases/latest).
 Install it in MikoPBX under **Modules → Install from file**, then enable it. An update keeps its settings.
 
+## 1.12.0
+
+- **A deleted app no longer looks registered.** When Apple refuses a push because the app is no longer
+  on the iPhone (HTTP 410), the module removes that iPhone's registration and forgets its push tokens.
+  The extension then shows as unregistered in MikoPBX, on BLF and in the app, instead of online for up
+  to 7 days, and calls skip the deleted phone. The extension and its other phones are left as they are.
+  This happens at the first call after the app is deleted (Apple may accept one more push first).
+
 ## 1.11.0
 
 - **Setup links.** A new **Set up a phone with a link** section on the module's page makes a link that sets up the
