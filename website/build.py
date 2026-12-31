@@ -3,7 +3,7 @@
 
     pip install -r website/requirements.txt
     python3 website/build.py                       # for checking locally: open website/_site/index.html
-    python3 website/build.py --base-url https://royhoshen2023.github.io/sip-client-ios   # as deployed
+    python3 website/build.py --base-url https://simplest-phone.app   # as deployed (the workflow passes it)
 
 Most pages are HTML fragments in website/pages/. Each starts with a comment holding its title and
 description:
