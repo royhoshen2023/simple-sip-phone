@@ -37,6 +37,9 @@ Check this list when preparing each new version; remove an item once it's done.
   your administrator can do. After a wrong password, the app stops trying until you tap Save & register,
   so repeated failed sign-ins can't get your iPhone blocked by the PBX. The app now names itself to the
   PBX (SipPhone and its version)."
+- 0.0.8: the repository is now `simple-sip-phone`. In the version's Description, change the source-code
+  link at the end to `github.com/royhoshen2023/simple-sip-phone`, and in App Review Information the
+  source link likewise (both texts are in `design/app-store/listing.md`).
 
 ## Upload a build (every release)
 
@@ -112,7 +115,7 @@ and fails without publishing if one is broken. Run it by hand from **Actions →
 The site's address is **https://www.simplesipphone.app**: the custom domain under **Settings → Pages**,
 with **Enforce HTTPS** on. In the domain's DNS, `www` is a CNAME to `royhoshen2023.github.io`, and the
 bare `simplesipphone.app` has GitHub Pages' A records (`185.199.108.153` to `185.199.111.153`), so it
-forwards to `www`. GitHub also sends the old address, `royhoshen2023.github.io/sip-client-ios`, there. Once, before the first run: **Settings → Pages →
+forwards to `www`. GitHub also sends the old address, `royhoshen2023.github.io/simple-sip-phone`, there. Once, before the first run: **Settings → Pages →
 Build and deployment → Source: GitHub Actions**. After changing the domain, run the workflow again,
 so the site's links and sitemap use the new address.
 
@@ -127,6 +130,14 @@ each visitor gets their own store).
 ## Private distribution to a company
 
 If the app is only for one organisation's staff, an **Unlisted App** (request it from Apple after a normal review) or **Custom App** via Apple Business Manager keeps it out of search. Both still go through App Review.
+
+## The repository's name
+
+The repository was renamed from `sip-client-ios` to `simple-sip-phone` on 31 December 2026. GitHub forwards
+the old web, clone and release addresses to the new one, so older links in App Store texts, PBX notes or
+clones keep working. **Never create a repository named `sip-client-ios`**: GitHub would stop forwarding.
+A clone made before the rename: `git remote set-url origin https://github.com/royhoshen2023/simple-sip-phone.git`.
+A new cloud session needs `simple-sip-phone` selected under the environment's Repositories.
 
 ## Automating it (optional)
 

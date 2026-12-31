@@ -108,7 +108,7 @@ effective date. The full history of changes is visible in this repository.
 ## Contact
 
 Questions about this policy: open an issue at
-https://github.com/royhoshen2023/sip-client-ios/issues
+https://github.com/royhoshen2023/simple-sip-phone/issues
 
 The app is open source (GPLv3), so you can check everything above in the code:
-https://github.com/royhoshen2023/sip-client-ios
+https://github.com/royhoshen2023/simple-sip-phone

@@ -76,7 +76,7 @@ Requirements: a SIP extension on a PBX you can reach from your iPhone (on your n
 Setup guide, the MikoPBX module and help: www.simplesipphone.app
 
 OPEN SOURCE
-Simple Sip Phone is free software under the GNU GPL v3. The full source code, the MikoPBX module and build instructions are at github.com/royhoshen2023/sip-client-ios
+Simple Sip Phone is free software under the GNU GPL v3. The full source code, the MikoPBX module and build instructions are at github.com/royhoshen2023/simple-sip-phone
 
 ## Keywords (100 max, comma-separated, no spaces needed)
 sip,voip,pbx,softphone,extension,office phone,desk phone,business calls,intercom,blf,sip phone
@@ -163,7 +163,7 @@ ABOUT THE PERMISSIONS AND BACKGROUND MODES
 - Camera usage text: required by Apple's checks because the bundled calling library (linphone-sdk) contains video code. The app only makes audio calls and never requests the camera.
 - Local network: to reach a PBX or IP phones on the user's own network.
 
-The app collects no data; it only connects to the PBX the user enters and to Apple's push service. Source code (GPLv3): https://github.com/royhoshen2023/sip-client-ios
+The app collects no data; it only connects to the PBX the user enters and to Apple's push service. Source code (GPLv3): https://github.com/royhoshen2023/simple-sip-phone
 
 Contact for review questions: [YOUR NAME], [EMAIL], [PHONE]
 ```

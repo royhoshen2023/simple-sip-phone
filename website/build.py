@@ -38,9 +38,9 @@ SITE = {
     # The app's App Store page, without a country (such as /il/), so it opens each visitor's own store.
     # Empty: "Get the app" goes to the support page instead.
     "app_store_url": "https://apps.apple.com/app/simple-sip-phone/id6849597540",
-    "repo": "https://github.com/royhoshen2023/sip-client-ios",
-    "module_url": "https://github.com/royhoshen2023/sip-client-ios/releases/latest",
-    "issues_url": "https://github.com/royhoshen2023/sip-client-ios/issues",
+    "repo": "https://github.com/royhoshen2023/simple-sip-phone",
+    "module_url": "https://github.com/royhoshen2023/simple-sip-phone/releases/latest",
+    "issues_url": "https://github.com/royhoshen2023/simple-sip-phone/issues",
 }
 
 MENU = [

@@ -6,7 +6,7 @@
 - .well-known/apple-app-site-association is valid JSON that names an app for the setup/ page, which exists.
 
     python3 website/build.py && python3 website/check.py
-    python3 website/check.py --base-path /sip-client-ios    # when built with a --base-url that has a path
+    python3 website/check.py --base-path /simple-sip-phone    # when built with a --base-url that has a path
 
 Links to other sites are listed but not fetched.
 """

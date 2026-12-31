@@ -1,6 +1,6 @@
 # Simple Sip Phone module (ModuleSipPhonePush) changelog
 
-Download a version from the [Releases page](https://github.com/royhoshen2023/sip-client-ios/releases/latest).
+Download a version from the [Releases page](https://github.com/royhoshen2023/simple-sip-phone/releases/latest).
 Install it in MikoPBX under **Modules → Install from file**, then enable it. An update keeps its settings.
 
 ## 1.12.0

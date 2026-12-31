@@ -60,7 +60,7 @@ For the IP phone to call the iPhone reliably, both should register with a PBX or
 `mikopbx-module/ModuleSipPhonePush` is a MikoPBX module that wakes the app with an Apple VoIP push
 when its extension is called. The app sends its push token to the PBX in its registration, shows the
 iOS call screen as soon as the push arrives, and attaches the SIP call to it when it comes in. Download
-it from the [latest release](https://github.com/royhoshen2023/sip-client-ios/releases/latest) and see
+it from the [latest release](https://github.com/royhoshen2023/simple-sip-phone/releases/latest) and see
 [the module's README](mikopbx-module/ModuleSipPhonePush/README.md) for setup.
 
 ## Push relay

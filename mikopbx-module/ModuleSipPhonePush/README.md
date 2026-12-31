@@ -145,7 +145,7 @@ https://www.simplesipphone.app/setup/#v=1&s=<server>&u=<extension>&p=<SIP passwo
 ## Install
 
 1. Download `ModuleSipPhonePush-<version>.zip` from the
-   [latest release](https://github.com/royhoshen2023/sip-client-ios/releases/latest). What changed in
+   [latest release](https://github.com/royhoshen2023/simple-sip-phone/releases/latest). What changed in
    each version is in [CHANGELOG.md](../CHANGELOG.md). To build the zip from source instead:
    ```bash
    ./mikopbx-module/build.sh

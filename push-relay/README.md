@@ -28,7 +28,7 @@ On a Synology NAS, follow [Synology NAS](#synology-nas-container-manager) below 
    → Save → Download (Apple lets you download it once). Note its **Key ID**.
 2. **Get this folder.**
    ```bash
-   git clone https://github.com/royhoshen2023/sip-client-ios.git && cd sip-client-ios/push-relay
+   git clone https://github.com/royhoshen2023/simple-sip-phone.git && cd simple-sip-phone/push-relay
    ```
 3. **Cloudflare Tunnel.** In the Cloudflare dashboard: **Zero Trust → Networks → Tunnels → Create a
    tunnel → Cloudflared**, name it (e.g. `sipphone-push`), and copy the token from the install
