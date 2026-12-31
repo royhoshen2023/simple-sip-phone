@@ -1,4 +1,6 @@
 import json, sys
+# python3 gen.py       the App Store screenshots (see ../README.md)
+# python3 gen.py web   the phones alone, on a transparent background, for the website (see website/README.md)
 GREEN="#30D158"; RED="#FF453A"; ORANGE="#FF9F0A"; GRAY="#8E8E93"; PURPLE="#BF5AF2"
 def icon(name, color="currentColor", size=24):
     paths = {
@@ -109,7 +111,18 @@ def page(W,H,caption,body):
 {CSS}</style></head><body><div class="canvas"><div class="cap">{caption}</div>
 <div class="phone"><div class="screen"><div class="app">{body}</div></div><div class="island"></div></div></div></body></html>'''
 
-for key,cap,fn in SCREENS:
-    for W,H,tag in SIZES:
-        open(f'{tag}-{key}.html','w').write(page(W,H,cap,fn()))
+# The website's phones: the 6.9" phone without the caption and background. Its shadow is added by the site's CSS.
+WEB_CSS = ".phone{position:relative;left:0;top:0;transform:none;box-shadow:none}body{width:352px;height:764px;background:transparent}"
+def web_page(body):
+    return f'''<!doctype html><html><head><meta charset="utf-8"><style>
+:root{{--W:440px;--H:956px}}
+{CSS}{WEB_CSS}</style></head><body><div class="phone"><div class="screen"><div class="app">{body}</div></div><div class="island"></div></div></body></html>'''
+
+if sys.argv[1:] == ["web"]:
+    for key,cap,fn in SCREENS:
+        open(f'web-{key}.html','w').write(web_page(fn()))
+else:
+    for key,cap,fn in SCREENS:
+        for W,H,tag in SIZES:
+            open(f'{tag}-{key}.html','w').write(page(W,H,cap,fn()))
 print("ok")
