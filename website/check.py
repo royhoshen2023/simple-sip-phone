@@ -35,10 +35,10 @@ def main() -> int:
         name = page.relative_to(SITE)
         text = page.read_text(encoding="utf-8")
         for tag, attrs in re.findall(r"<(\w+)\b([^>]*)>", text):
-            found = re.search(r'\s(?:href|src)="([^"]*)"', attrs)
+            found = re.search(r'\s(?:href|src|srcset)="([^"]*)"', attrs)
             if not found:
                 continue
-            url = html.unescape(found.group(1))
+            url = html.unescape(found.group(1)).split()[0] if found.group(1).strip() else ""
             if re.match(r"^[a-z][a-z0-9+.-]*:", url):
                 # A plain link is fine; anything the browser fetches by itself is not.
                 loads = tag in ("img", "script", "source", "iframe", "video", "audio") or (

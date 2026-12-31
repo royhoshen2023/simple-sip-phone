@@ -92,7 +92,12 @@ p { margin: 0 0 1em; }
 .eyebrow { display: inline-block; font-size: .85rem; font-weight: 650; letter-spacing: .02em; padding: .35em .9em; border-radius: 999px; background: rgba(255, 255, 255, .16); margin-bottom: 22px; }
 .hero h1 { text-shadow: 0 2px 16px rgba(0, 0, 0, .12); }
 .hero .lead { font-size: 1.2rem; max-width: 34em; opacity: .95; margin-bottom: 30px; }
-.hero-actions { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 22px; }
+.hero-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; margin-bottom: 22px; }
+/* Apple's badge, unchanged: at least 40 px high, with clear space of a quarter of its height around it. */
+.store-badge { display: inline-block; line-height: 0; border-radius: 9px; transition: transform .15s ease; }
+.store-badge:hover { transform: translateY(-1px); }
+.store-badge img { height: 54px; width: auto; }
+.page-head .store-badge:focus-visible, .hero .store-badge:focus-visible { outline-color: #fff; }
 .hero-note { font-size: .9rem; opacity: .85; margin: 0; }
 /* Two phones side by side, rising from the bottom edge; the call screen's buttons stay in view. */
 .hero-phones { position: relative; height: 600px; align-self: end; }
@@ -225,7 +230,7 @@ td:first-child { font-weight: 600; width: 32%; }
 .get-app img { border-radius: 16px; flex: none; }
 .get-app h2 { font-size: 1.35rem; margin-bottom: .25em; }
 .get-app p { color: var(--muted); margin: 0 0 .6em; }
-.get-app .button { margin-top: 4px; }
+.get-app .button, .get-app .store-badge { margin-top: 14px; }
 .faq-group { max-width: 860px; margin: 0 auto 46px; }
 .faq-group > h2 { font-size: 1.3rem; margin-bottom: 6px; }
 .contact { max-width: 860px; margin: 0 auto; background: var(--gradient); color: #fff; border-radius: 22px; padding: 34px 36px; }

@@ -98,7 +98,8 @@ def footer(root: str) -> str:
   <div class="wrap footer-legal">
     <p>© 2026 royhoshen2023 · Free software under the GNU GPL v3.</p>
     <p>Simple Sip Phone is an independent project, not made by or affiliated with Apple or MikoPBX.
-       Apple, iPhone and CarPlay are trademarks of Apple Inc.</p>
+       Apple, the Apple logo, iPhone and CarPlay are trademarks of Apple Inc., registered in the U.S. and other
+       countries and regions. App Store is a service mark of Apple Inc.</p>
   </div>
 </footer>"""
 
@@ -164,13 +165,25 @@ def page_head(kicker: str, title: str, lead: str, extra: str = "") -> str:
 </section>"""
 
 
+def store_badge(root: str, dark_too: bool) -> str:
+    """Apple's "Download on the App Store" badge, unchanged, from assets/badges/ (downloaded from
+    Apple's marketing tools). Black, or Apple's white badge in dark mode where the page turns dark."""
+    badges = f"{root}assets/badges/app-store"
+    dark = f'<source srcset="{badges}-white.svg" media="(prefers-color-scheme: dark)">' if dark_too else ""
+    return (f'<a class="store-badge" href="{SITE["app_store_url"]}"><picture>{dark}'
+            f'<img src="{badges}-black.svg" alt="Download on the App Store" width="162" height="54"></picture></a>')
+
+
 def fill(text: str, root: str) -> str:
     """Replaces the {{...}} placeholders in a page."""
     url = SITE["app_store_url"]
     values = {
         "root": root,
         "app_store": url or f"{root}support/#get-the-app",
-        "get_app": (f'<a class="button" href="{url}">Get it on the App Store</a>' if url else
+        # The home page's hero, on the blue gradient in both modes.
+        "store_badge": (store_badge(root, dark_too=False) if url else
+                        f'<a class="button light" href="{root}support/#get-the-app">Get the app</a>'),
+        "get_app": (store_badge(root, dark_too=True) if url else
                     '<p class="get-app-search">On your iPhone, open the App Store and search for '
                     '<strong>Simple Sip Phone</strong>.</p>'),
         "repo": SITE["repo"],

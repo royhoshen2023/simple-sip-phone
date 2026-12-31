@@ -31,5 +31,10 @@ the site on GitHub Pages: see [DEPLOY.md](../DEPLOY.md#the-website).
   generated `web-*` files.
 - **Link preview image:** `assets/og.jpg` (1200×630), from `og/og.html`: run `node website/og/render.js`, then
   save `website/og/og.png` as `assets/og.jpg` (JPEG, quality 88).
+- **App Store badge:** `assets/badges/` holds Apple's official "Download on the App Store" badges (black, and
+  white for dark backgrounds), downloaded unchanged from Apple's marketing tools
+  (`https://toolbox.marketingtools.apple.com/api/badges/download-on-the-app-store/<black|white>/en-us`).
+  Apple's guidelines: don't edit them, keep them at least 40 px high with clear space around them, and keep the
+  trademark line in the footer. The App Store link is `app_store_url` in `build.py`.
 - **Icon:** the build copies `design/AppIcon.svg`. `assets/apple-touch-icon.png` and `assets/favicon-32.png`
   are made from the app's 1024 px icon.
