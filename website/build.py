@@ -302,7 +302,9 @@ PAGES = [
 
 
 def build(base_url: str) -> None:
-    base_url = base_url.rstrip("/")
+    # GitHub reports http:// for a custom domain until "Enforce HTTPS" is on, but the site is always
+    # served over HTTPS (and .app domains work only over HTTPS), so its own links say https.
+    base_url = re.sub(r"^http://", "https://", base_url.rstrip("/"))
     if OUT.exists():
         shutil.rmtree(OUT)
     shutil.copytree(HERE / "assets", OUT / "assets")

@@ -103,10 +103,15 @@ the module's `CHANGELOG.md` or the What's New texts in `design/app-store/listing
 version's notes appear on the site once they're committed. It builds the pages, checks every link,
 and fails without publishing if one is broken. Run it by hand from **Actions → Website → Run workflow**.
 
-Once, before the first run: **Settings → Pages → Build and deployment → Source: GitHub Actions**.
+The site's address is **https://simplest-phone.app**: the custom domain under **Settings → Pages**,
+with **Enforce HTTPS** on. The domain's DNS points to GitHub Pages. GitHub sends the old address,
+`royhoshen2023.github.io/sip-client-ios`, there. Once, before the first run: **Settings → Pages →
+Build and deployment → Source: GitHub Actions**. After changing the domain, run the workflow again,
+so the site's links and sitemap use the new address.
 
-The App Store listing points to the site: **Support URL** `…/support/`, **Marketing URL** the home
-page, and **Privacy Policy URL** `…/privacy/`. Keep those pages at those addresses.
+The App Store listing points to the site: **Support URL** https://simplest-phone.app/support/,
+**Marketing URL** https://simplest-phone.app/, and **Privacy Policy URL**
+https://simplest-phone.app/privacy/. Keep those pages at those addresses.
 
 When the App Store link is known, put it in `app_store_url` at the top of `website/build.py`: every
 "Get the app" button then opens the App Store.
