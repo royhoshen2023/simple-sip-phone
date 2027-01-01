@@ -30,8 +30,13 @@ as before. Modules upgraded from 1.4 that already have a key stored keep using i
 Messaging token in `pn-prid` and the app's Firebase project id in `pn-param`. The module wakes it the
 same way, with an FCM data message carrying the same encrypted box. These always go through the relay,
 whatever **Send pushes via** says, because only the relay holds the app's Firebase key, and they need a
-relay from January 2027 or later (which `push.hkb57.link` is). Staying online, Do Not Disturb and
-removing a deleted app's registration work for Android phones as for iPhones.
+relay from January 2027 or later (which `push.hkb57.link` is). Do Not Disturb and removing a deleted
+app's registration work for Android phones as for iPhones. Staying online works only while Android keeps
+the app running in the background: once Android closes the app (swiped away from the recent apps, or
+ended to free memory), its connection to the PBX closes and Asterisk drops a TCP registration with it.
+MikoPBX's web interface then shows the extension offline until the app is opened or a call wakes it.
+Calls still wake the phone, with the push token the module stored, and BLF, presence and queues still
+show the extension as free (see **Free while a push can wake it** below).
 
 **Staying online in the background (v1.3.0, 7 days since v1.6.0):** iOS suspends the app shortly after
 it leaves the screen, so it can't answer Asterisk's qualify OPTIONS or renew its registration. MikoPBX
