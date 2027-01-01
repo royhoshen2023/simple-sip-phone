@@ -4,6 +4,8 @@ import android.content.res.Configuration
 import android.os.SystemClock
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
@@ -12,6 +14,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import com.royhoshen2023.sipphone.R
+import com.royhoshen2023.sipphone.history.CallRecord
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.tooling.preview.Preview
@@ -54,6 +57,42 @@ fun AccountPreview() = Screen {
 @Preview(name = "Account, push on", widthDp = 393, heightDp = 420, showBackground = true)
 @Composable
 fun AccountPushPreview() = Screen { AccountScreen(registered.copy(push = PushAvailability.ON), account) }
+
+/** Made-up calls, dated relative to now so the times read "14:05", "Yesterday", a weekday. */
+private fun sampleRecents(): List<CallRecord> {
+    val now = System.currentTimeMillis()
+    val hour = 3_600_000L
+    fun rec(number: String, name: String, direction: CallRecord.Direction, outcome: CallRecord.Outcome, ago: Long, duration: Int = 0) =
+        CallRecord(callId = "$number-$ago", number = number, name = name, direction = direction, outcome = outcome,
+            date = now - ago, duration = duration)
+    return listOf(
+        rec("203", "Dana Levi", CallRecord.Direction.INCOMING, CallRecord.Outcome.MISSED, hour / 4),
+        rec("215", "Reception", CallRecord.Direction.OUTGOING, CallRecord.Outcome.ANSWERED, 2 * hour, 185),
+        rec("0521234567", "", CallRecord.Direction.INCOMING, CallRecord.Outcome.ANSWERED, 26 * hour, 742),
+        rec("207", "Workshop", CallRecord.Direction.OUTGOING, CallRecord.Outcome.CANCELLED, 30 * hour),
+        rec("203", "Dana Levi", CallRecord.Direction.INCOMING, CallRecord.Outcome.DECLINED, 50 * hour),
+        rec("220", "Yossi Cohen", CallRecord.Direction.INCOMING, CallRecord.Outcome.ANSWERED_ELSEWHERE, 76 * hour),
+        rec("215", "Reception", CallRecord.Direction.INCOMING, CallRecord.Outcome.ANSWERED, 100 * hour, 64),
+    )
+}
+
+@Preview(name = "Calls don't ring after closing", widthDp = 393, heightDp = 420, showBackground = true)
+@Composable
+fun BackgroundHelpPreview() = Screen {
+    Column(Modifier.padding(16.dp)) { BackgroundHelp(startOpen = true) }
+}
+
+@Preview(name = "Recents", widthDp = 393, heightDp = 780, showBackground = true)
+@Composable
+fun RecentsPreview() = Screen { RecentsScreen(sampleRecents(), canCall = true, onCall = {}, onDelete = {}, onClear = {}) }
+
+@Preview(name = "Recents, dark", widthDp = 393, heightDp = 780, showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+fun RecentsDarkPreview() = Screen { RecentsScreen(sampleRecents(), canCall = true, onCall = {}, onDelete = {}, onClear = {}) }
+
+@Preview(name = "Recents, empty", widthDp = 393, heightDp = 500, showBackground = true)
+@Composable
+fun RecentsEmptyPreview() = Screen { RecentsScreen(emptyList(), canCall = false, onCall = {}, onDelete = {}, onClear = {}) }
 
 @Preview(name = "Incoming call", widthDp = 393, heightDp = 780, showBackground = true)
 @Composable

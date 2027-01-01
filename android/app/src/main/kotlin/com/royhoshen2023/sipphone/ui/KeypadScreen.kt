@@ -41,6 +41,9 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.runtime.LaunchedEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.royhoshen2023.sipphone.AppNavigation
 import com.royhoshen2023.sipphone.sip.SipManager
 import com.royhoshen2023.sipphone.sip.SipState
 
@@ -48,6 +51,14 @@ import com.royhoshen2023.sipphone.sip.SipState
 @Composable
 fun KeypadScreen(state: SipState, modifier: Modifier = Modifier) {
     var number by rememberSaveable { mutableStateOf("") }
+    // A number to call from elsewhere (Call back when the account wasn't registered in time).
+    val requested by AppNavigation.keypadNumber.collectAsStateWithLifecycle()
+    LaunchedEffect(requested) {
+        requested?.let {
+            number = it
+            AppNavigation.keypadNumberTaken()
+        }
+    }
 
     Column(modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
         // Registration state and the last call's problem, small at the top.

@@ -10,8 +10,14 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountCircle
+import com.royhoshen2023.sipphone.AppNavigation
+import com.royhoshen2023.sipphone.AppTab
+import com.royhoshen2023.sipphone.history.CallHistory
 import com.royhoshen2023.sipphone.ui.icons.Dialpad
+import com.royhoshen2023.sipphone.ui.icons.History
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -25,16 +31,23 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.ContextCompat
+import androidx.core.content.edit
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.royhoshen2023.sipphone.sip.CallPhase
 import com.royhoshen2023.sipphone.sip.SipManager
 
-private enum class Tab(val label: String, val icon: ImageVector) {
-    KEYPAD("Keypad", Icons.Filled.Dialpad),
-    ACCOUNT("Account", Icons.Filled.AccountCircle),
+private val AppTab.label get() = when (this) {
+    AppTab.KEYPAD -> "Keypad"
+    AppTab.RECENTS -> "Recents"
+    AppTab.ACCOUNT -> "Account"
+}
+
+private val AppTab.icon get() = when (this) {
+    AppTab.KEYPAD -> Icons.Filled.Dialpad
+    AppTab.RECENTS -> Icons.Filled.History
+    AppTab.ACCOUNT -> Icons.Filled.AccountCircle
 }
 
 /** The tabs, or the call while there is one (as the iPhone app's ContentView). */
@@ -43,8 +56,21 @@ fun MainScreen() {
     val state by SipManager.state.collectAsStateWithLifecycle()
     val settings by SipManager.settings.collectAsStateWithLifecycle()
     val setup by SipManager.pendingSetup.collectAsStateWithLifecycle()
-    var tab by rememberSaveable { mutableStateOf(if (settings.isComplete) Tab.KEYPAD else Tab.ACCOUNT) }
+    val records by CallHistory.records.collectAsStateWithLifecycle()
+    val unseenMissed by CallHistory.unseenMissed.collectAsStateWithLifecycle()
+    val requestedTab by AppNavigation.tab.collectAsStateWithLifecycle()
+    var tab by rememberSaveable { mutableStateOf(if (settings.isComplete) AppTab.KEYPAD else AppTab.ACCOUNT) }
     AskForCallPermissions()
+    LaunchedEffect(requestedTab) {
+        requestedTab?.let {
+            tab = it
+            AppNavigation.tabShown()
+        }
+    }
+    // Missed calls are seen once Recents is on screen, also those that come in while it is.
+    LaunchedEffect(tab, unseenMissed) {
+        if (tab == AppTab.RECENTS && unseenMissed > 0) CallHistory.markMissedSeen()
+    }
 
     if (state.phase != CallPhase.IDLE) {
         CallScreen(state)
@@ -53,11 +79,19 @@ fun MainScreen() {
     Scaffold(
         bottomBar = {
             NavigationBar {
-                Tab.entries.forEach {
+                AppTab.entries.forEach {
                     NavigationBarItem(
                         selected = tab == it,
                         onClick = { tab = it },
-                        icon = { Icon(it.icon, contentDescription = null) },
+                        icon = {
+                            if (it == AppTab.RECENTS && unseenMissed > 0) {
+                                BadgedBox(badge = { Badge { Text("$unseenMissed") } }) {
+                                    Icon(it.icon, contentDescription = "$unseenMissed missed")
+                                }
+                            } else {
+                                Icon(it.icon, contentDescription = null)
+                            }
+                        },
                         label = { Text(it.label) },
                     )
                 }
@@ -65,11 +99,16 @@ fun MainScreen() {
         },
     ) { padding ->
         when (tab) {
-            Tab.KEYPAD -> KeypadScreen(state, Modifier.padding(padding))
-            Tab.ACCOUNT -> AccountScreen(state, settings, Modifier.padding(padding))
+            AppTab.KEYPAD -> KeypadScreen(state, Modifier.padding(padding))
+            AppTab.RECENTS -> RecentsScreen(
+                records, canCall = state.isRegistered,
+                onCall = SipManager::dial, onDelete = CallHistory::delete, onClear = CallHistory::clear,
+                modifier = Modifier.padding(padding),
+            )
+            AppTab.ACCOUNT -> AccountScreen(state, settings, Modifier.padding(padding))
         }
     }
-    setup?.let { SetupSheet(it, settings) { tab = Tab.ACCOUNT } }
+    setup?.let { SetupSheet(it, settings) { tab = AppTab.ACCOUNT } }
 }
 
 /**
@@ -85,7 +124,7 @@ private fun AskForCallPermissions() {
     val checkFullScreen = {
         val prefs = context.getSharedPreferences("ui", Context.MODE_PRIVATE)
         if (!canRingFullScreen(context) && !prefs.getBoolean(ASKED_FULL_SCREEN, false)) {
-            prefs.edit().putBoolean(ASKED_FULL_SCREEN, true).apply()
+            prefs.edit { putBoolean(ASKED_FULL_SCREEN, true) }
             askFullScreen = true
         }
     }

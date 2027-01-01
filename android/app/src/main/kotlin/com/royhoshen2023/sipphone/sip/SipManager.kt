@@ -4,7 +4,11 @@ import android.content.Context
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
+import com.royhoshen2023.sipphone.AppNavigation
+import com.royhoshen2023.sipphone.AppTab
 import com.royhoshen2023.sipphone.BuildConfig
+import com.royhoshen2023.sipphone.history.CallHistory
+import com.royhoshen2023.sipphone.history.CallRecord
 import com.royhoshen2023.sipphone.push.PushContent
 import com.royhoshen2023.sipphone.push.PushRegistration
 import com.royhoshen2023.sipphone.push.PushService
@@ -102,12 +106,24 @@ object SipManager {
     private val routedOnConnect = mutableSetOf<String>()
     /** Call-IDs of calls turned away because another call was going on: never shown, their end changes nothing. */
     private val turnedAway = mutableSetOf<String>()
+    /** Call-IDs of incoming calls declined on this phone: Recents shows them as declined, not missed. */
+    private val declinedHere = mutableSetOf<String>()
+    /** Call-IDs not to put in Recents: the INVITE of a call declined before it came, recorded from its push. */
+    private val notRecorded = mutableSetOf<String>()
+    /** A number to call once the account is registered (Call back on a missed-call notification). */
+    private var pendingDial: String? = null
+    private val pendingDialTimeout = Runnable {
+        val number = pendingDial ?: return@Runnable
+        pendingDial = null
+        AppLog.log("SipPhone: not registered in time to call back, leaving the number on the keypad")
+        AppNavigation.showOnKeypad(number)
+    }
 
     private val main = Handler(Looper.getMainLooper())
     /** This phone's Firebase push token, announced in the REGISTER (see PushRegistration). */
     private var pushToken: String? = null
     /** A call a push announced, whose INVITE hasn't arrived yet (see the iPhone app's CallKitManager). */
-    private class PushedCall(val pushCallId: String) {
+    private class PushedCall(val pushCallId: String, val caller: String, val callerName: String) {
         var answered = false
     }
     private var pushed: PushedCall? = null
@@ -316,6 +332,12 @@ object SipManager {
         if (state == RegistrationState.Ok) {
             rejectedPassword.forget()
             stopWhenCallsEnd = false
+            pendingDial?.let { number ->
+                pendingDial = null
+                main.removeCallbacks(pendingDialTimeout)
+                AppLog.log("SipPhone: registered, calling back")
+                main.post { dial(number) }
+            }
         }
         if (state == RegistrationState.Failed && reason == Reason.Unauthorized) {
             _state.update { it.copy(isRegistered = false) }
@@ -473,6 +495,24 @@ object SipManager {
         }
     }
 
+    /**
+     * Call back from a missed-call notification: now if registered, else as soon as the account registers
+     * (the app may have just been started for it), or the number waits on the keypad after 15 seconds.
+     */
+    fun dialWhenRegistered(number: String) {
+        if (!started) return
+        main.removeCallbacks(pendingDialTimeout)
+        if (_state.value.isRegistered) {
+            pendingDial = null
+            dial(number)
+            return
+        }
+        AppLog.log("SipPhone: calling back once registered")
+        pendingDial = number
+        AppNavigation.show(AppTab.KEYPAD)
+        main.postDelayed(pendingDialTimeout, 15_000)
+    }
+
     /** The number called last, for Redial. */
     fun lastDialed(): String = context.getSharedPreferences("calls", Context.MODE_PRIVATE).getString("lastDialed", "") ?: ""
 
@@ -505,6 +545,7 @@ object SipManager {
     private fun end(call: Call) {
         endedHere += call.id
         if (call.isRinging()) {
+            declinedHere += call.id
             AppLog.log("SipPhone: declining the call as busy (486)")
             if (call.decline(Reason.Busy) != 0) call.terminate()
         } else {
@@ -659,7 +700,7 @@ object SipManager {
 
     private fun showPushedCall(push: PushContent) {
         AppLog.log("SipPhone: push for a call from ${push.caller}, ringing and waiting for the INVITE")
-        pushed = PushedCall(push.callId)
+        pushed = PushedCall(push.callId, push.caller, push.callerName)
         declineNextInviteUntil = 0
         _state.update {
             it.copy(lastCallError = null, phase = CallPhase.INCOMING, remoteParty = push.callerName, isConnecting = false)
@@ -689,6 +730,13 @@ object SipManager {
 
     private fun endPushed(declined: Boolean) {
         main.removeCallbacks(pushTimeout)
+        pushed?.let {
+            CallHistory.add(
+                CallRecord(callId = "", number = it.caller, name = it.callerName, direction = CallRecord.Direction.INCOMING,
+                    outcome = if (declined) CallRecord.Outcome.DECLINED else CallRecord.Outcome.MISSED,
+                    date = System.currentTimeMillis(), duration = 0)
+            )
+        }
         pushed = null
         telecom.endPushed(declined)
         _state.update { it.copy(phase = CallPhase.ENDED, isConnecting = false) }
@@ -724,7 +772,10 @@ object SipManager {
             ?: address.asStringUriOnly() ?: "Unknown"
         AppLog.log("SipPhone: call state -> $state ($message) dir=${call.dir} reason=${call.reason} id=${call.id}")
         if (call.id in turnedAway) {
-            if (state == Call.State.Released) turnedAway -= call.id
+            if (state == Call.State.Released) {
+                turnedAway -= call.id
+                record(call)
+            }
             return
         }
 
@@ -738,6 +789,7 @@ object SipManager {
                     AppLog.log("SipPhone: INVITE for a call declined before it arrived, declining it as busy (486)")
                     declineNextInviteUntil = 0
                     turnedAway += call.id
+                    notRecorded += call.id
                     call.decline(Reason.Busy)
                     return
                 }
@@ -786,9 +838,41 @@ object SipManager {
                 // Close the call screen shortly after, even if linphone's Released event comes late or never.
                 android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ returnToIdleIfNoCalls() }, 1500)
             }
-            Call.State.Released -> returnToIdleIfNoCalls()
+            Call.State.Released -> {
+                record(call)
+                returnToIdleIfNoCalls()
+            }
             else -> {}
         }
+    }
+
+    /** Puts a finished call in Recents, with the outcome the iPhone app would show (see CallRecord.outcome). */
+    private fun record(call: Call) {
+        val log = call.callLog
+        val callId = log.callId ?: ""
+        val here = declinedHere.remove(callId)
+        if (notRecorded.remove(callId)) return
+        val incoming = log.dir == Call.Dir.Incoming
+        val status = when (log.status) {
+            Call.Status.Success -> CallRecord.EndStatus.SUCCESS
+            Call.Status.Declined, Call.Status.DeclinedElsewhere -> CallRecord.EndStatus.DECLINED
+            Call.Status.Missed -> CallRecord.EndStatus.MISSED
+            Call.Status.Aborted, Call.Status.EarlyAborted -> CallRecord.EndStatus.ABORTED
+            Call.Status.AcceptedElsewhere -> CallRecord.EndStatus.ACCEPTED_ELSEWHERE
+            else -> CallRecord.EndStatus.OTHER
+        }
+        val outcome = CallRecord.outcome(status, incoming, call.reason == Reason.Busy, here)
+        val address = if (incoming) log.fromAddress else log.toAddress
+        val number = address.username?.takeIf { it.isNotEmpty() } ?: address.asStringUriOnly() ?: "Unknown"
+        CallHistory.add(
+            CallRecord(
+                callId = callId, number = number, name = address.displayName ?: "",
+                direction = if (incoming) CallRecord.Direction.INCOMING else CallRecord.Direction.OUTGOING,
+                outcome = outcome,
+                date = if (log.startDate > 0) log.startDate * 1000 else System.currentTimeMillis(),
+                duration = if (outcome == CallRecord.Outcome.ANSWERED) log.duration else 0,
+            )
+        )
     }
 
     /**

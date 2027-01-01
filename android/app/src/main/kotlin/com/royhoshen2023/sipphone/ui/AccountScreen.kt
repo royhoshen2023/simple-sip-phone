@@ -160,6 +160,7 @@ fun AccountScreen(state: SipState, settings: AccountSettings, modifier: Modifier
         }
 
         Section("Help") {
+            BackgroundHelp()
             Text(
                 "Share log sends what the app did recently, including its messages with the PBX, so someone can " +
                     "look into a problem. It doesn't contain your password; share it only with people you trust.",

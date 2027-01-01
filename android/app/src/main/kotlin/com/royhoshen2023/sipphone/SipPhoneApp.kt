@@ -4,6 +4,8 @@ import android.app.Application
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ProcessLifecycleOwner
+import com.royhoshen2023.sipphone.history.CallHistory
+import com.royhoshen2023.sipphone.notify.MissedCalls
 import com.royhoshen2023.sipphone.sip.SipManager
 import com.royhoshen2023.sipphone.telecom.CallNotifications
 
@@ -11,6 +13,8 @@ class SipPhoneApp : Application() {
     override fun onCreate() {
         super.onCreate()
         CallNotifications.createChannels(this)
+        MissedCalls.createChannel(this)
+        CallHistory.start(this)
         SipManager.start(this)
         // Register again each time the app comes back to the screen, as the iPhone app does.
         ProcessLifecycleOwner.get().lifecycle.addObserver(object : DefaultLifecycleObserver {

@@ -4,17 +4,18 @@ The Android version of Simple Sip Phone: Kotlin, Jetpack Compose (Material 3) an
 the iPhone app, [linphone-sdk](https://gitlab.linphone.org/BC/public/linphone-sdk) 5.5. It follows the
 iPhone app's rules and wording; each Kotlin file names the Swift file it mirrors, so the two stay in step.
 
-**Status: 0.1.0-dev, a test build.** It isn't on Google Play yet.
+**Status: 0.1.0, in testing.** It isn't on Google Play yet: a closed test comes first.
 
 | Works now | Still to come |
 |---|---|
-| Account, registration, "Failed: Forbidden" explained, no retries after a wrong password | Recents and missed-call notifications |
-| Keypad, Redial, outgoing and incoming calls | Help with phones that stop apps in the background |
-| Ringing after the app was closed: pushes through Firebase, with module 1.13.0 and the relay (see below) | Google Play listing and a closed test |
-| Android's call system: Bluetooth headsets, watches and cars can answer and hang up | Extensions, Recordings and Do Not Disturb (0.2) |
-| Call notification: Answer and Decline, full screen on a locked phone, then Hang up | Android Auto (planned later) |
+| Account, registration, "Failed: Forbidden" explained, no retries after a wrong password | Google Play closed test, then release |
+| Keypad, Redial, outgoing and incoming calls | Extensions, Recordings and Do Not Disturb (0.2) |
+| Ringing after the app was closed: pushes through Firebase, with module 1.13.0 and the relay (see below) | Android Auto (planned later) |
+| Android's call system: Bluetooth headsets, watches and cars can answer and hang up | |
+| Call notification: Answer and Decline, full screen on a locked phone, then Hang up | |
 | Mute, speaker or Bluetooth, hold, keypad tones (door codes) | |
-| Setup links from the MikoPBX module, Share log (Account tab) | |
+| Recents, missed-call notifications with Call back | |
+| Setup links from the MikoPBX module, Share log and help for phones that stop closed apps (Account tab) | |
 
 ## Install a test build
 
@@ -96,6 +97,12 @@ in it are encrypted with the extension's SIP password, so the relay, Firebase an
 - **Ringing:** the service plays the phone's own ringtone, from the push on for a call a push announced, and
   vibrates as the phone does for calls. No ringtone in silent and vibrate modes, nor under Do Not Disturb unless
   it lets calls from anyone through.
+- **Recents** (`history/`): the app's own list of calls, as on the iPhone, in a file on the phone (at most 500).
+  Android's call system isn't asked to log them (Core-Telecom 1.1 doesn't set `EXTRA_LOG_SELF_MANAGED_CALLS`),
+  so the Phone app's own history shouldn't list them.
+- **Missed calls** (`notify/MissedCalls.kt`): one notification each, with Call back. Call back opens the app and
+  dials once the account is registered; after 15 s without a registration it leaves the number on the keypad.
+  Opening Recents clears them and the tab's badge.
 - **The password** is encrypted with a key kept in the phone's Android Keystore. Nothing is backed up.
 - **Rejected password:** as on the iPhone (see the main README's Notes), with the same hash of the credentials.
 
@@ -114,8 +121,13 @@ All under `app/src/main/kotlin/com/royhoshen2023/sipphone/`:
 - `push/PushService.kt`: Firebase pushes and the push token (`PushKitManager.swift`)
 - `push/PushContent.kt`: opening a push's encrypted box (`PushContent` in `PushKitManager.swift`)
 - `push/PushRegistration.kt`: the push parameters in the REGISTER (`SipManager.pushContactParameters`)
+- `history/CallRecord.kt`, `history/CallHistory.kt`: a call's entry and its outcome; the saved list (`CallHistory.swift`)
+- `notify/MissedCalls.kt`: missed-call notifications (`MissedCallNotifier.swift`)
 - `MainActivity.kt`, `CallActivity.kt`: the tabs; the call screen over the lock screen
-- `ui/`: the Keypad, Account and call screens, the setup link sheet, the theme, and the call screen's icons
+- `AppNavigation.kt`: a tab or keypad number asked for from a notification
+- `ui/`: the Keypad, Recents, Account and call screens, the setup link sheet, the background help, the theme,
+  and the icons
 
 Unit tests (`app/src/test/`) check setup links against the module's own encoding, pushes against a box made by
-the module's own `PushSender::seal`, the push parameters, the dialing rules and the rejected-password hash.
+the module's own `PushSender::seal`, the push parameters, the dialing rules, the rejected-password hash, call
+outcomes and the Recents texts, and the background help's makers.
