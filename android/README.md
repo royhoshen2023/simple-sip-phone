@@ -50,6 +50,57 @@ The screens have previews with made-up details in `app/src/debug/.../ui/Previews
 shows, or the Android CLI renders without a phone (`android preview list` and `android preview render`, run
 from `app/`).
 
+## Release (Google Play)
+
+Play builds come from the **Android release** workflow (`.github/workflows/android-release.yml`). Push a tag
+`android-v<versionName>-<versionCode>`, such as `android-v0.1.0-6`. The workflow builds the App Bundle, signs it
+with the upload key and attaches it to a draft GitHub release; you upload it in Play Console. Before tagging:
+
+1. Raise `versionCode` in `app/build.gradle.kts` (Play refuses a build number it has seen), and `versionName`
+   for a new version.
+2. Add a `## 0.1.0 (6)` section to `CHANGELOG.md`: the release notes, also for Play's "What's new".
+
+**The upload key**, made once. With Play App Signing, Google keeps the key that signs the app for phones; you
+sign what you upload with your own upload key. Make it on your computer, outside the repository:
+
+```bash
+mkdir -p ~/Keys
+```
+
+```bash
+keytool -genkeypair -v -keystore ~/Keys/sipphone-upload.jks -alias upload -keyalg RSA -keysize 4096 -validity 10000 -storetype PKCS12 -dname "CN=Simple Sip Phone"
+```
+
+keytool asks for a password. It's the key's password too. Keep a copy of the `.jks` and its password somewhere
+safe, such as a password manager. If the key is lost, Play can reset it, but that takes days.
+
+Then add four repository secrets in GitHub → Settings → Secrets and variables → Actions → New repository secret:
+
+| Secret | Value |
+|---|---|
+| `SIPPHONE_UPLOAD_KEYSTORE` | the `.jks` in base64. On a Mac, `base64 -i ~/Keys/sipphone-upload.jks \| pbcopy` copies it |
+| `SIPPHONE_UPLOAD_STOREPASSWORD` | the password |
+| `SIPPHONE_UPLOAD_KEYALIAS` | `upload` |
+| `SIPPHONE_UPLOAD_KEYPASSWORD` | the same password |
+
+For a signed build on your computer, put the same details in `upload.properties` in this folder. Git ignores it.
+
+```properties
+storeFile=/Users/you/Keys/sipphone-upload.jks
+storePassword=the password
+keyAlias=upload
+keyPassword=the password
+```
+
+Then `./gradlew bundleRelease`. Without the key, the release build is left unsigned, which is enough to check it.
+
+**After the first upload**, Play Console → Test and release → App integrity → App signing shows the **app
+signing key**. Two of its fingerprints go elsewhere:
+
+- The SHA-1 goes into the Firebase API key's Android restriction, with `com.royhoshen2023.sipphone`, if the key is
+  restricted.
+- The SHA-256 goes into `website/well-known/assetlinks.json`, so setup links open the app.
+
 ## Pushes (ringing after the app was closed)
 
 When the app is closed (swiped away, or stopped by Android), nothing of it runs to answer the PBX. As on the

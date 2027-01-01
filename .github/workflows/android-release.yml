@@ -1,0 +1,120 @@
+# Builds the Android app for Google Play when a tag android-vX.Y.Z-N is pushed (N is the versionCode):
+# the App Bundle signed with the upload key, kept as the run's artifact and attached to a draft GitHub
+# release. Upload it in Play Console. Release steps: android/README.md, "Release".
+#
+# The upload key comes from four repository secrets (Settings → Secrets and variables → Actions):
+# SIPPHONE_UPLOAD_KEYSTORE (the .jks, base64), SIPPHONE_UPLOAD_STOREPASSWORD, SIPPHONE_UPLOAD_KEYALIAS and
+# SIPPHONE_UPLOAD_KEYPASSWORD.
+#
+# It runs on "create" (a new tag), as the module's release does, so a tag on a [ci skip] commit still builds.
+# To redo a release, delete the tag (and its draft release) and push it again.
+name: Android release
+
+on:
+  create:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    if: github.ref_type == 'tag' && startsWith(github.ref_name, 'android-v')
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: android
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check the tag matches the app's version
+        run: |
+          name=$(sed -nE 's/^ *versionName = "([^"]+)"$/\1/p' app/build.gradle.kts)
+          code=$(sed -nE 's/^ *versionCode = ([0-9]+)$/\1/p' app/build.gradle.kts)
+          if [ "$GITHUB_REF_NAME" != "android-v$name-$code" ]; then
+            echo "::error::The tag is $GITHUB_REF_NAME but app/build.gradle.kts says version $name, build $code: tag android-v$name-$code"
+            exit 1
+          fi
+          if ! grep -qx "## $name ($code)" CHANGELOG.md; then
+            echo "::error::android/CHANGELOG.md has no \"## $name ($code)\" section"
+            exit 1
+          fi
+          echo "VERSION=$name" >> "$GITHUB_ENV"
+          echo "CODE=$code" >> "$GITHUB_ENV"
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Unpack the upload key
+        env:
+          KEYSTORE: ${{ secrets.SIPPHONE_UPLOAD_KEYSTORE }}
+          STOREPASSWORD: ${{ secrets.SIPPHONE_UPLOAD_STOREPASSWORD }}
+          KEYALIAS: ${{ secrets.SIPPHONE_UPLOAD_KEYALIAS }}
+          KEYPASSWORD: ${{ secrets.SIPPHONE_UPLOAD_KEYPASSWORD }}
+        run: |
+          for name in KEYSTORE STOREPASSWORD KEYALIAS KEYPASSWORD; do
+            if [ -z "${!name}" ]; then
+              echo "::error::The repository secret SIPPHONE_UPLOAD_$name is missing (see android/README.md, Release)"
+              exit 1
+            fi
+          done
+          printf '%s' "$KEYSTORE" | base64 --decode > "$RUNNER_TEMP/upload.jks"
+          echo "SIPPHONE_UPLOAD_STOREFILE=$RUNNER_TEMP/upload.jks" >> "$GITHUB_ENV"
+
+      - name: Unit tests and the signed App Bundle
+        env:
+          SIPPHONE_UPLOAD_STOREPASSWORD: ${{ secrets.SIPPHONE_UPLOAD_STOREPASSWORD }}
+          SIPPHONE_UPLOAD_KEYALIAS: ${{ secrets.SIPPHONE_UPLOAD_KEYALIAS }}
+          SIPPHONE_UPLOAD_KEYPASSWORD: ${{ secrets.SIPPHONE_UPLOAD_KEYPASSWORD }}
+        run: ./gradlew --no-daemon testDebugUnitTest bundleRelease
+
+      - name: Check it is signed, and show the upload key
+        run: |
+          aab="SipPhone-$VERSION-$CODE.aab"
+          mv app/build/outputs/bundle/release/app-release.aab "$aab"
+          # jarsigner also lists each entry of a bundle as "inconsistent": noise, so only its verdict is shown.
+          jarsigner -verify "$aab" > verify.txt 2>&1 || true
+          if ! grep -q '^jar verified' verify.txt; then
+            grep -m1 -E '^jar ' verify.txt || true
+            echo "::error::The App Bundle isn't signed: check the four SIPPHONE_UPLOAD_ secrets"
+            exit 1
+          fi
+          echo "Signed with the upload key."
+          # Play Console → Test and release → App integrity → App signing shows the same upload key.
+          keytool -printcert -jarfile "$aab" | grep -E 'Owner|SHA1:|SHA256:'
+          echo "AAB=$aab" >> "$GITHUB_ENV"
+
+      - name: Forget the upload key
+        if: always()
+        run: rm -f "$RUNNER_TEMP/upload.jks"
+
+      - name: Keep the App Bundle and R8's mapping
+        uses: actions/upload-artifact@v4
+        with:
+          name: SipPhone-${{ env.VERSION }}-${{ env.CODE }}
+          path: |
+            android/${{ env.AAB }}
+            android/app/build/outputs/mapping/release/mapping.txt
+          retention-days: 90
+
+      - name: Write the release notes
+        run: |
+          {
+            awk -v heading="## $VERSION ($CODE)" '$0 == heading {on = 1; next} on && /^## / {exit} on' CHANGELOG.md
+            cat <<EOF
+
+          ## Upload
+
+          Download **$AAB** below and upload it in Play Console (Test and release → Internal testing or Closed testing → Create new release). Play signs it with the app signing key. The mapping file is in the workflow run's artifact; the bundle already carries it, so Play shows readable crash reports.
+          EOF
+          } > notes.md
+          cat notes.md
+
+      - name: Make a draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" "$AAB" --draft --prerelease --verify-tag \
+            --title "Simple Sip Phone for Android $VERSION ($CODE)" --notes-file notes.md
