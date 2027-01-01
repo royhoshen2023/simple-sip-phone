@@ -63,6 +63,8 @@ data class SipState(
     /** Answered before the call's INVITE arrived (a call shown from a push): it's answered when it comes. */
     val isConnecting: Boolean = false,
     val push: PushAvailability = PushAvailability.NOT_IN_BUILD,
+    /** Why Firebase gave no push token, in its words (with push UNAVAILABLE). */
+    val pushProblem: String? = null,
     val audioRoutes: List<AudioRoute> = listOf(AudioRoute.PHONE, AudioRoute.SPEAKER),
     val audioRoute: AudioRoute = AudioRoute.PHONE,
 )
@@ -171,9 +173,9 @@ object SipManager {
         pushToken = context.getSharedPreferences("push", Context.MODE_PRIVATE).getString("token", null)
         if (PushService.project.isNotEmpty()) {
             _state.update { it.copy(push = if (pushToken != null) PushAvailability.ON else PushAvailability.GETTING_TOKEN) }
-            PushService.requestToken(context) { token ->
+            PushService.requestToken(context) { token, problem ->
                 if (token != null) setPushToken(token)
-                else if (pushToken == null) _state.update { it.copy(push = PushAvailability.UNAVAILABLE) }
+                else if (pushToken == null) _state.update { it.copy(push = PushAvailability.UNAVAILABLE, pushProblem = problem) }
             }
         }
 
@@ -361,10 +363,12 @@ object SipManager {
     fun setPushToken(token: String) {
         if (!PushRegistration.isUsable(token, PushService.project)) {
             AppLog.log("SipPhone: Firebase gave a push token the PBX module wouldn't accept, not using it")
-            if (pushToken == null) _state.update { it.copy(push = PushAvailability.UNAVAILABLE) }
+            if (pushToken == null) {
+                _state.update { it.copy(push = PushAvailability.UNAVAILABLE, pushProblem = "its token has an unexpected format") }
+            }
             return
         }
-        _state.update { it.copy(push = PushAvailability.ON) }
+        _state.update { it.copy(push = PushAvailability.ON, pushProblem = null) }
         if (token == pushToken) return
         pushToken = token
         context.getSharedPreferences("push", Context.MODE_PRIVATE).edit().putString("token", token).apply()
@@ -390,7 +394,7 @@ object SipManager {
         val push = when (s.push) {
             PushAvailability.ON -> "on, project ${PushService.project}, token ${pushToken?.take(8) ?: "?"}…"
             PushAvailability.GETTING_TOKEN -> "waiting for a token from Firebase"
-            PushAvailability.UNAVAILABLE -> "no token from Firebase (Google Play services?)"
+            PushAvailability.UNAVAILABLE -> "no token from Firebase: ${s.pushProblem ?: "no reason given"}"
             PushAvailability.NOT_IN_BUILD -> "not in this build"
         }
         val params = if (started) core.defaultAccount?.params else null

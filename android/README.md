@@ -57,7 +57,9 @@ relay, which passes it to Google's Firebase Cloud Messaging (FCM), which starts 
 in it are encrypted with the extension's SIP password, so the relay, Firebase and Google can't read them.
 
 - **Registration:** with a push token, the REGISTER's Contact carries `pn-provider=fcm;pn-prid=<token>;pn-param=<Firebase project id>`
-  and asks for 7 days, so the extension stays online while the app is closed (the module allows it).
+  and asks for 7 days, so the extension stays online while the app runs in the background (the module allows
+  it). Once Android closes the app, its connection to the PBX closes and Asterisk drops the registration with
+  it: MikoPBX shows the extension offline, but the module keeps the token, so calls still wake the app.
 - **A call's push** (`push/PushService.kt`, `push/PushContent.kt`): the app decrypts it, shows the call ringing at
   once and registers again; the PBX waits for that REGISTER and then sends the INVITE, which joins the call on
   screen. Answer or Decline before the INVITE is applied when it comes (Decline turns it away as busy); no
@@ -71,6 +73,11 @@ in it are encrypted with the extension's SIP password, so the relay, Firebase an
   `E9:FB:0B:89:AC:E6:95:F8:4A:AA:A0:DB:51:C9:82:CC:C3:76:96:9C`, and, before the Play release,
   `com.royhoshen2023.sipphone` with the Play app signing key's SHA-1 (Play Console → Test and release → App
   integrity). An app missing there gets no push token. Firebase itself doesn't need the SHA-1s.
+- **Full-screen calls:** Android 14 and later ring an app's call on the whole screen of a locked phone only if
+  Settings allows it (**Allow full screen notifications**), and a sideloaded app starts without it. The app
+  asks once at first launch and lists it in the Account tab until it's allowed. Before the Play release,
+  declare it in Play Console (**App content → Full-screen intent**: the app makes and receives calls), so Play
+  grants it on install.
 - **The relay** sends to FCM with a Firebase service-account key that stays on the relay's server, never in
   this repository: see [push-relay/README.md](../push-relay/README.md).
 - A phone without Google Play services can't receive pushes, and Android delivers none to an app that was

@@ -60,24 +60,38 @@ class PushService : FirebaseMessagingService() {
          * Asks Firebase for this phone's push token (it's kept, and onNewToken says when it changes).
          * [result] gets the token, or null if this phone can't get one, e.g. without Google Play services.
          */
-        fun requestToken(context: Context, result: (String?) -> Unit) {
-            if (project.isEmpty() || FirebaseApp.getApps(context).isEmpty()) {
-                result(null)
+        /** Asks Firebase for this app's token: [result] gets the token, or null and why not. */
+        fun requestToken(context: Context, result: (token: String?, problem: String?) -> Unit) {
+            if (project.isEmpty()) {
+                result(null, "this build has no Firebase project")
+                return
+            }
+            if (FirebaseApp.getApps(context).isEmpty()) {
+                AppLog.log("SipPhone: no push token: Firebase didn't start (its settings are missing from this build)")
+                result(null, "Firebase didn't start")
                 return
             }
             try {
                 FirebaseMessaging.getInstance().token.addOnCompleteListener { task ->
-                    if (task.isSuccessful) {
-                        result(task.result)
+                    if (task.isSuccessful && !task.result.isNullOrEmpty()) {
+                        result(task.result, null)
                     } else {
                         AppLog.log("SipPhone: no push token from Firebase: ${task.exception}")
-                        result(null)
+                        result(null, reason(task.exception))
                     }
                 }
             } catch (e: Exception) {
                 AppLog.log("SipPhone: no push token from Firebase: $e")
-                result(null)
+                result(null, reason(e))
             }
+        }
+
+        /** Firebase's own words, e.g. SERVICE_NOT_AVAILABLE or a Firebase Installations error. */
+        private fun reason(e: Throwable?): String {
+            var cause = e
+            while (cause?.cause != null && cause.message.isNullOrBlank()) cause = cause.cause
+            val text = cause?.message?.lineSequence()?.firstOrNull()?.trim().orEmpty()
+            return if (text.isEmpty()) "Firebase gave no reason" else text.take(160)
         }
     }
 }

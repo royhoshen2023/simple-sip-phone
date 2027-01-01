@@ -9,6 +9,7 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
+import androidx.annotation.RequiresApi
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -90,7 +91,7 @@ fun AccountScreen(state: SipState, settings: AccountSettings, modifier: Modifier
             state.problem?.let {
                 Text(it.advice, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            Text(pushText(state.push), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(pushText(state.push, state.pushProblem), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
 
         Section("SIP account") {
@@ -182,12 +183,13 @@ private fun Section(title: String, content: @Composable () -> Unit) {
 }
 
 /** Whether calls ring after the app was closed. */
-private fun pushText(push: PushAvailability) = when (push) {
+private fun pushText(push: PushAvailability, problem: String?) = when (push) {
     PushAvailability.ON ->
         "Calls also ring after the app is closed, when MikoPBX has the Simple Sip Phone module 1.13 or later."
     PushAvailability.GETTING_TOKEN -> "Setting up calls while the app is closed…"
-    PushAvailability.UNAVAILABLE ->
-        "Calls ring only while the app is running: this phone can't receive pushes (they need Google Play services)."
+    PushAvailability.UNAVAILABLE -> "Calls ring only while the app is running: Firebase gave this phone no push " +
+        "token (${problem ?: "no reason given"}). Pushes need Google Play services and an internet connection; " +
+        "the app tries again each time it starts."
     PushAvailability.NOT_IN_BUILD -> "Calls ring only while the app is running: this build can't be woken by the PBX."
 }
 
@@ -214,12 +216,21 @@ private fun missingPermissions(context: Context): List<Missing> {
         list += Missing("Battery use", "It's set to Restricted, so Android may keep calls from reaching the app when " +
             "it isn't on screen. Set it to Optimized or Unrestricted under App battery usage.", appSettings)
     }
-    if (Build.VERSION.SDK_INT >= 34 && context.getSystemService(NotificationManager::class.java)?.canUseFullScreenIntent() == false) {
+    if (Build.VERSION.SDK_INT >= 34 && !canRingFullScreen(context)) {
         list += Missing("Full-screen calls", "Lets a call ring on the whole screen when the phone is locked.",
-            Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, app))
+            fullScreenSettings(context))
     }
     return list
 }
+
+/** Android 14+ lets an app ring on the whole screen of a locked phone only once that's allowed in Settings. */
+internal fun canRingFullScreen(context: Context): Boolean =
+    Build.VERSION.SDK_INT < 34 || context.getSystemService(NotificationManager::class.java)?.canUseFullScreenIntent() != false
+
+/** The Settings page with this app's "Allow full screen notifications". */
+@RequiresApi(34)
+internal fun fullScreenSettings(context: Context): Intent =
+    Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, Uri.fromParts("package", context.packageName, null))
 
 private fun shareLog(context: Context) {
     val dir = File(context.cacheDir, "logs").apply { mkdirs() }

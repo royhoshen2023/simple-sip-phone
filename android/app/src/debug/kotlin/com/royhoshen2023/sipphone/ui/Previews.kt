@@ -65,6 +65,10 @@ fun ConnectingPreview() = Screen {
     CallScreen(SipState(phase = CallPhase.INCOMING, remoteParty = "Dana Levi", isConnecting = true), answer = {})
 }
 
+@Preview(name = "Full-screen calls", widthDp = 393, heightDp = 500, showBackground = true)
+@Composable
+fun FullScreenCallsPreview() = Screen { FullScreenCallsDialog(onOpen = {}, onDismiss = {}) }
+
 @Preview(name = "In a call", widthDp = 393, heightDp = 780, showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
 @Composable
 fun ActivePreview() = Screen {
