@@ -1,6 +1,7 @@
 package com.royhoshen2023.sipphone.ui
 
 import android.Manifest
+import android.app.ActivityManager
 import android.app.NotificationManager
 import android.content.Context
 import android.content.Intent
@@ -57,6 +58,7 @@ import com.royhoshen2023.sipphone.BuildConfig
 import com.royhoshen2023.sipphone.sip.AccountSettings
 import com.royhoshen2023.sipphone.sip.AppLog
 import com.royhoshen2023.sipphone.sip.SipManager
+import com.royhoshen2023.sipphone.sip.PushAvailability
 import com.royhoshen2023.sipphone.sip.SipState
 import com.royhoshen2023.sipphone.sip.SipTransport
 import java.io.File
@@ -88,6 +90,7 @@ fun AccountScreen(state: SipState, settings: AccountSettings, modifier: Modifier
             state.problem?.let {
                 Text(it.advice, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
+            Text(pushText(state.push), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
 
         Section("SIP account") {
@@ -178,6 +181,16 @@ private fun Section(title: String, content: @Composable () -> Unit) {
     }
 }
 
+/** Whether calls ring after the app was closed. */
+private fun pushText(push: PushAvailability) = when (push) {
+    PushAvailability.ON ->
+        "Calls also ring after the app is closed, when MikoPBX has the Simple Sip Phone module 1.13 or later."
+    PushAvailability.GETTING_TOKEN -> "Setting up calls while the app is closed…"
+    PushAvailability.UNAVAILABLE ->
+        "Calls ring only while the app is running: this phone can't receive pushes (they need Google Play services)."
+    PushAvailability.NOT_IN_BUILD -> "Calls ring only while the app is running: this build can't be woken by the PBX."
+}
+
 private class Missing(val title: String, val detail: String, val settings: Intent)
 
 /** What Android must allow for calls to work, and isn't allowed yet. */
@@ -196,6 +209,10 @@ private fun missingPermissions(context: Context): List<Missing> {
     if (Build.VERSION.SDK_INT >= 31 &&
         ContextCompat.checkSelfPermission(context, Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED) {
         list += Missing("Nearby devices", "Lets a call use a Bluetooth headset or your car. Allow it under Permissions.", appSettings)
+    }
+    if (context.getSystemService(ActivityManager::class.java)?.isBackgroundRestricted == true) {
+        list += Missing("Battery use", "It's set to Restricted, so Android may keep calls from reaching the app when " +
+            "it isn't on screen. Set it to Optimized or Unrestricted under App battery usage.", appSettings)
     }
     if (Build.VERSION.SDK_INT >= 34 && context.getSystemService(NotificationManager::class.java)?.canUseFullScreenIntent() == false) {
         list += Missing("Full-screen calls", "Lets a call ring on the whole screen when the phone is locked.",

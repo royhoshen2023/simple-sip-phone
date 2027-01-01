@@ -1,3 +1,4 @@
+import groovy.json.JsonSlurper
 import java.util.Properties
 
 plugins {
@@ -13,16 +14,50 @@ val upload = Properties().apply {
 }
 fun uploadValue(name: String): String? = upload.getProperty(name) ?: System.getenv("SIPPHONE_UPLOAD_${name.uppercase()}")
 
+// Firebase Cloud Messaging wakes the app for calls after it was closed. Its settings come from
+// app/google-services.json (Firebase console → Project settings → Your apps), read here instead of by
+// Google's Gradle plugin. The file isn't secret. Without it the app builds and works, but calls ring only
+// while it runs (the Account tab says so).
+val appId = "com.royhoshen2023.sipphone"
+val googleServices = file("google-services.json").takeIf { it.exists() }?.let { JsonSlurper().parse(it) as Map<*, *> }
+
+/** The values Firebase reads from the app's resources at start-up, for this package, or none. */
+fun firebaseValues(packageName: String): Map<String, String> {
+  val json = googleServices ?: return emptyMap()
+  val project = json["project_info"] as Map<*, *>
+  val client = (json["client"] as List<*>).map { it as Map<*, *> }.firstOrNull {
+    ((it["client_info"] as Map<*, *>)["android_client_info"] as Map<*, *>)["package_name"] == packageName
+  } ?: run {
+    logger.warn("google-services.json has no app $packageName: that build can't receive pushes")
+    return emptyMap()
+  }
+  val values = mapOf(
+    "google_app_id" to (client["client_info"] as Map<*, *>)["mobilesdk_app_id"],
+    "gcm_defaultSenderId" to project["project_number"],
+    "google_api_key" to ((client["api_key"] as List<*>).first() as Map<*, *>)["current_key"],
+    "project_id" to project["project_id"],
+    "google_storage_bucket" to project["storage_bucket"],
+  )
+  return values.mapNotNull { (name, value) -> (value as? String)?.let { name to it } }.toMap()
+}
+
+/** Firebase's resource values and the project id (BuildConfig.PUSH_PROJECT, "" for no push) of a build type. */
+fun com.android.build.api.dsl.ApplicationBuildType.push(packageName: String) {
+  val values = firebaseValues(packageName)
+  values.forEach { (name, value) -> resValue("string", name, value) }
+  buildConfigField("String", "PUSH_PROJECT", "\"${values["project_id"] ?: ""}\"")
+}
+
 android {
   namespace = "com.royhoshen2023.sipphone"
   compileSdk {
     version = release(37) { minorApiLevel = 2 }
   }
   defaultConfig {
-    applicationId = "com.royhoshen2023.sipphone"
+    applicationId = appId
     minSdk = 28
     targetSdk = 36
-    versionCode = 2
+    versionCode = 3
     versionName = "0.1.0-dev"
     manifestPlaceholders["appLabel"] = "SipPhone"
     // Phones from the last ten years; leaves out the emulator-only x86 builds of linphone.
@@ -52,12 +87,14 @@ android {
       applicationIdSuffix = ".dev"
       versionNameSuffix = "+debug"
       manifestPlaceholders["appLabel"] = "SipPhone Dev"
+      push("$appId.dev")
     }
     release {
       isMinifyEnabled = true
       isShrinkResources = true
       proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
       if (uploadValue("storeFile") != null) signingConfig = signingConfigs.getByName("upload")
+      push(appId)
     }
   }
   compileOptions {
@@ -67,6 +104,7 @@ android {
   buildFeatures {
     compose = true
     buildConfig = true
+    resValues = true
   }
   testOptions {
     unitTests.isReturnDefaultValues = true
@@ -93,6 +131,9 @@ dependencies {
   // linphone plays the phone's own ringtone only with this library present.
   implementation(libs.androidx.media)
   implementation(libs.kotlinx.coroutines.android)
+  // Pushes that wake the app for calls (see push/PushService.kt).
+  implementation(platform(libs.firebase.bom))
+  implementation(libs.firebase.messaging)
 
   implementation(platform(libs.androidx.compose.bom))
   implementation(libs.androidx.compose.ui)
@@ -103,4 +144,6 @@ dependencies {
   debugImplementation(libs.androidx.compose.ui.tooling)
 
   testImplementation(libs.junit)
+  // Android's own org.json is only a stub in unit tests.
+  testImplementation(libs.json)
 }

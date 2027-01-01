@@ -13,6 +13,8 @@ import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
 import android.media.AudioAttributes
 import android.media.AudioManager
+import android.media.Ringtone
+import android.media.RingtoneManager
 import android.os.Build
 import android.os.IBinder
 import android.os.SystemClock
@@ -44,12 +46,15 @@ import kotlinx.coroutines.launch
 /**
  * Runs while there's a call: Android keeps the app, its network and its microphone going only for a
  * foreground service, which must show a notification. The notification is the call's: Answer and
- * Decline while it rings (full screen on a locked phone), Hang up during it.
+ * Decline while it rings (full screen on a locked phone), Hang up during it. It also rings and vibrates,
+ * from the push on when a push announced the call.
  */
 class CallService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var watching: Job? = null
     private var vibrator: Vibrator? = null
+    private var ringtone: Ringtone? = null
+    private var startedAgainForMicrophone = false
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -59,7 +64,7 @@ class CallService : Service() {
         if (watching == null) {
             watching = scope.launch {
                 SipManager.state
-                    .map { Shown(it.phase, it.remoteParty, it.isOnHold, it.isHeldByRemote, it.connectedAt) }
+                    .map { Shown(it.phase, it.remoteParty, it.isOnHold, it.isHeldByRemote, it.connectedAt, it.isConnecting) }
                     .distinctUntilChanged()
                     .collect { show(it) }
             }
@@ -68,17 +73,36 @@ class CallService : Service() {
     }
 
     /** What the notification shows, so it changes only when one of these does. */
-    private data class Shown(val phase: CallPhase, val remote: String, val held: Boolean, val heldByRemote: Boolean, val connectedAt: Long?)
+    private data class Shown(
+        val phase: CallPhase, val remote: String, val held: Boolean, val heldByRemote: Boolean, val connectedAt: Long?,
+        val connecting: Boolean,
+    )
 
     private fun show(shown: Shown) {
         if (shown.phase == CallPhase.IDLE) {
+            stopRinging()
             stopVibrating()
             ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
             stopSelf()
             return
         }
-        if (shown.phase == CallPhase.INCOMING) startVibrating() else stopVibrating()
-        CallNotifications.post(this, CallNotifications.build(this, SipManager.state.value))
+        if (shown.phase == CallPhase.INCOMING && !shown.connecting) {
+            startRinging()
+            startVibrating()
+        } else {
+            stopRinging()
+            stopVibrating()
+        }
+        val notification = CallNotifications.build(this, SipManager.state.value)
+        if (!startedAgainForMicrophone && (shown.phase == CallPhase.ACTIVE || shown.connecting)) {
+            // Android lets the microphone work with the app off screen only if the service started while the
+            // app was on it. A ringing call starts it in the background (from a push, or the INVITE), so once
+            // the call is answered, most likely on the call screen, start it again.
+            startedAgainForMicrophone = true
+            goForeground(notification)
+        } else {
+            CallNotifications.post(this, notification)
+        }
     }
 
     private fun goForeground(notification: Notification) {
@@ -97,6 +121,49 @@ class CallService : Service() {
                 CallNotifications.post(this, notification)
             }
         }
+    }
+
+    /**
+     * The phone's ringtone, as its own calls ring: not in vibrate or silent mode, nor under Do Not Disturb
+     * unless it lets calls from anyone through.
+     */
+    private fun startRinging() {
+        if (ringtone != null) return
+        val audio = getSystemService(AudioManager::class.java)
+        if (audio.ringerMode != AudioManager.RINGER_MODE_NORMAL || !doNotDisturbAllowsCalls()) return
+        try {
+            val r = RingtoneManager.getRingtone(this, Settings.System.DEFAULT_RINGTONE_URI) ?: return
+            r.audioAttributes = AudioAttributes.Builder()
+                .setUsage(AudioAttributes.USAGE_NOTIFICATION_RINGTONE)
+                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                .build()
+            r.isLooping = true
+            r.play()
+            ringtone = r
+        } catch (e: Exception) {
+            AppLog.log("SipPhone: couldn't play the ringtone: $e")
+        }
+    }
+
+    private fun doNotDisturbAllowsCalls(): Boolean {
+        val manager = getSystemService(NotificationManager::class.java)
+        return when (manager.currentInterruptionFilter) {
+            NotificationManager.INTERRUPTION_FILTER_ALL, NotificationManager.INTERRUPTION_FILTER_UNKNOWN -> true
+            NotificationManager.INTERRUPTION_FILTER_PRIORITY -> try {
+                // Callers from anyone: the app's callers aren't the phone's contacts, so only then.
+                val policy = manager.notificationPolicy
+                policy.priorityCategories and NotificationManager.Policy.PRIORITY_CATEGORY_CALLS != 0 &&
+                    policy.priorityCallSenders == NotificationManager.Policy.PRIORITY_SENDERS_ANY
+            } catch (e: Exception) {
+                false
+            }
+            else -> false
+        }
+    }
+
+    private fun stopRinging() {
+        ringtone?.stop()
+        ringtone = null
     }
 
     /** As the phone vibrates for calls: not when it's silenced, and Android leaves it out under Do Not Disturb. */
@@ -125,6 +192,7 @@ class CallService : Service() {
     }
 
     override fun onDestroy() {
+        stopRinging()
         stopVibrating()
         scope.cancel()
         super.onDestroy()
@@ -151,7 +219,7 @@ object CallNotifications {
 
     fun createChannels(context: Context) {
         val manager = context.getSystemService(NotificationManager::class.java)
-        // No sound or vibration from the notification: linphone rings with the phone's ringtone and the service vibrates.
+        // No sound or vibration from the notification: the call service rings with the phone's ringtone and vibrates.
         manager.createNotificationChannel(
             NotificationChannel(INCOMING, "Incoming calls", NotificationManager.IMPORTANCE_HIGH).apply {
                 setSound(null, null)
@@ -173,13 +241,14 @@ object CallNotifications {
             context, 0, Intent(context, CallActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
-        val builder = NotificationCompat.Builder(context, if (state.phase == CallPhase.INCOMING) INCOMING else ONGOING)
+        val ringing = state.phase == CallPhase.INCOMING && !state.isConnecting
+        val builder = NotificationCompat.Builder(context, if (ringing) INCOMING else ONGOING)
             .setSmallIcon(R.drawable.ic_stat_call)
             .setCategory(NotificationCompat.CATEGORY_CALL)
             .setOngoing(true)
             .setContentIntent(open)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
-        if (state.phase == CallPhase.INCOMING) {
+        if (ringing) {
             // Answer opens the call screen and answers there: the app is then on screen, which Android
             // needs before it lets the app use the microphone.
             val answer = PendingIntent.getActivity(
@@ -195,6 +264,7 @@ object CallNotifications {
                 .setOnlyAlertOnce(true)
                 .setContentText(
                     when {
+                        state.isConnecting -> "Connecting…"
                         state.phase == CallPhase.OUTGOING -> "Calling…"
                         state.phase == CallPhase.ENDED -> "Call ended"
                         state.isOnHold -> "On hold"

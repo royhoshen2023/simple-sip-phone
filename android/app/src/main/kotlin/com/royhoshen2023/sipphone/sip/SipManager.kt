@@ -1,8 +1,13 @@
 package com.royhoshen2023.sipphone.sip
 
 import android.content.Context
+import android.os.Handler
+import android.os.Looper
 import android.os.SystemClock
 import com.royhoshen2023.sipphone.BuildConfig
+import com.royhoshen2023.sipphone.push.PushContent
+import com.royhoshen2023.sipphone.push.PushRegistration
+import com.royhoshen2023.sipphone.push.PushService
 import com.royhoshen2023.sipphone.telecom.CallController
 import com.royhoshen2023.sipphone.telecom.CallNotifications
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -29,6 +34,16 @@ enum class AudioRoute(val label: String) {
     PHONE("Phone"), SPEAKER("Speaker"), BLUETOOTH("Bluetooth"), HEADSET("Headset")
 }
 
+/** Whether calls can wake the app after it was closed (Firebase push), for the Account tab. */
+enum class PushAvailability {
+    /** Built without google-services.json: calls ring only while the app runs. */
+    NOT_IN_BUILD,
+    GETTING_TOKEN,
+    ON,
+    /** No push token from Firebase, e.g. a phone without Google Play services. */
+    UNAVAILABLE,
+}
+
 /** What the screens show. */
 data class SipState(
     val registrationText: String = "Not registered",
@@ -45,6 +60,9 @@ data class SipState(
     val lastCallError: String? = null,
     /** SystemClock.elapsedRealtime() when the call was answered, for the timer. */
     val connectedAt: Long? = null,
+    /** Answered before the call's INVITE arrived (a call shown from a push): it's answered when it comes. */
+    val isConnecting: Boolean = false,
+    val push: PushAvailability = PushAvailability.NOT_IN_BUILD,
     val audioRoutes: List<AudioRoute> = listOf(AudioRoute.PHONE, AudioRoute.SPEAKER),
     val audioRoute: AudioRoute = AudioRoute.PHONE,
 )
@@ -83,6 +101,24 @@ object SipManager {
     /** Call-IDs of calls turned away because another call was going on: never shown, their end changes nothing. */
     private val turnedAway = mutableSetOf<String>()
 
+    private val main = Handler(Looper.getMainLooper())
+    /** This phone's Firebase push token, announced in the REGISTER (see PushRegistration). */
+    private var pushToken: String? = null
+    /** A call a push announced, whose INVITE hasn't arrived yet (see the iPhone app's CallKitManager). */
+    private class PushedCall(val pushCallId: String) {
+        var answered = false
+    }
+    private var pushed: PushedCall? = null
+    /** Declined before its INVITE arrived: until then (elapsedRealtime), the next INVITE is turned away as busy. */
+    private var declineNextInviteUntil = 0L
+    /** Push ids of calls whose caller already hung up, in case Firebase delivers the cancel before the call. */
+    private val cancelledPushes = ArrayDeque<String>()
+    private val pushTimeout = Runnable {
+        if (pushed == null) return@Runnable
+        AppLog.log("SipPhone: no INVITE within ${INVITE_WAIT / 1000} s of the push, ending the call screen")
+        endPushed(declined = false)
+    }
+
     fun start(appContext: Context) {
         if (started) return
         started = true
@@ -108,8 +144,12 @@ object SipManager {
         core.nortpTimeout = 30
         // Keep the NAT mapping to the PBX open so it can reach the app (BYE, CANCEL, re-INVITE) mid-call.
         core.isKeepAliveEnabled = true
-        // The phone's own ringtone (linphone checks the ring/vibrate/silent switch and Do Not Disturb mutes it).
-        core.isNativeRingingEnabled = true
+        // CallService rings with the phone's ringtone, from the push on: linphone's ringer would only start
+        // with the INVITE, and a call shown from a push would start ringing twice.
+        core.isNativeRingingEnabled = false
+        core.ring = null
+        // Pushes are the app's own business (PushService, with the MikoPBX module), not linphone's.
+        core.isPushNotificationEnabled = false
         configureAudioCodecs()
 
         telecom = CallController(context)
@@ -127,6 +167,15 @@ object SipManager {
             override fun onAudioDeviceChanged(core: Core, audioDevice: AudioDevice) = refreshAudioRoutes()
         })
         core.start()
+
+        pushToken = context.getSharedPreferences("push", Context.MODE_PRIVATE).getString("token", null)
+        if (PushService.project.isNotEmpty()) {
+            _state.update { it.copy(push = if (pushToken != null) PushAvailability.ON else PushAvailability.GETTING_TOKEN) }
+            PushService.requestToken(context) { token ->
+                if (token != null) setPushToken(token)
+                else if (pushToken == null) _state.update { it.copy(push = PushAvailability.UNAVAILABLE) }
+            }
+        }
 
         val s = _settings.value
         if (s.isComplete) {
@@ -226,12 +275,10 @@ object SipManager {
             // sends them to the address in the PBX's Contact header, which is often an external/NAT address
             // the phone can't reach, so hanging up never reaches the other side.
             params.isOutboundProxyEnabled = true
-            // Pushes are the app's own business (phase 2), not linphone's.
+            // Pushes are the app's own business (PushService), not linphone's.
             params.pushNotificationAllowed = false
             params.remotePushNotificationAllowed = false
-            // No push token yet: the app can't be woken, so it registers for an hour, as linphone does by default.
-            params.contactUriParameters = ""
-            params.expires = AWAKE_REGISTRATION
+            applyPushParameters(params)
 
             val account = core.createAccount(params)
             core.addAuthInfo(auth)
@@ -310,6 +357,33 @@ object SipManager {
         unregister(removeOnly = true)
     }
 
+    /** Firebase gave this phone's push token, or a new one: register again, so the PBX learns it. */
+    fun setPushToken(token: String) {
+        if (!PushRegistration.isUsable(token, PushService.project)) {
+            AppLog.log("SipPhone: Firebase gave a push token the PBX module wouldn't accept, not using it")
+            if (pushToken == null) _state.update { it.copy(push = PushAvailability.UNAVAILABLE) }
+            return
+        }
+        _state.update { it.copy(push = PushAvailability.ON) }
+        if (token == pushToken) return
+        pushToken = token
+        context.getSharedPreferences("push", Context.MODE_PRIVATE).edit().putString("token", token).apply()
+        AppLog.log("SipPhone: push token ${token.take(8)}… received")
+        val account = core.defaultAccount ?: return
+        val params = account.params.clone()
+        applyPushParameters(params)
+        account.setParams(params)
+    }
+
+    /**
+     * With a push token the registration carries it (pn-provider=fcm; MikoPBX's SipPhone module 1.13.0+ reads
+     * it) and lasts 7 days, so the extension stays online while the app is closed; a call's push wakes it.
+     */
+    private fun applyPushParameters(params: org.linphone.core.AccountParams) {
+        params.contactUriParameters = PushRegistration.contactParameters(pushToken, PushService.project)
+        params.expires = PushRegistration.expires(pushToken, PushService.project)
+    }
+
     /** The app came to the screen: register again, so the PBX has the phone's current address. */
     fun appBecameActive() {
         if (!started) return
@@ -322,6 +396,21 @@ object SipManager {
 
     fun appWentToBackground() {
         if (started) core.enterBackground()
+    }
+
+    /** A push woke the app: register right away, so the PBX sees the app is awake and dials it. */
+    private fun wakeForPush() {
+        val account = core.defaultAccount ?: run {
+            AppLog.log("SipPhone: push, but no account is set up to register")
+            return
+        }
+        // Just started by the push: its first REGISTER is on the way.
+        if (account.state == RegistrationState.Progress) return
+        AppLog.log("SipPhone: push woke the app, re-registering (account state: ${account.state})")
+        // Also tells linphone the network is back, which Doze may have cut off while the app slept.
+        AppLog.log("SipPhone: checking the connection to the PBX")
+        core.processPushNotification("")
+        core.refreshRegisters()
     }
 
     /**
@@ -368,6 +457,10 @@ object SipManager {
     fun lastDialed(): String = context.getSharedPreferences("calls", Context.MODE_PRIVATE).getString("lastDialed", "") ?: ""
 
     fun answer() {
+        if (pushed != null) {
+            answerPushed()
+            return
+        }
         val call = core.calls.firstOrNull { it.isRinging() } ?: return
         AppLog.log("SipPhone: answering")
         call.accept()
@@ -375,6 +468,10 @@ object SipManager {
 
     /** Ends the call, or declines the ringing one. */
     fun hangUp() {
+        if (pushed != null) {
+            declinePushed()
+            return
+        }
         val call = core.calls.firstOrNull { it.isRinging() } ?: currentCall ?: return
         end(call)
     }
@@ -495,7 +592,7 @@ object SipManager {
 
     /** Back to the keypad once no call is still going (calls that have ended don't count). */
     private fun returnToIdleIfNoCalls() {
-        val live = hasLiveCall()
+        val live = hasLiveCall() || pushed != null
         if (!live && stopWhenCallsEnd) stopAfterRejectedPassword()
         val phase = _state.value.phase
         if (live || phase == CallPhase.IDLE) return
@@ -507,6 +604,99 @@ object SipManager {
         endedHere.clear()
         routedOnConnect.clear()
     }
+
+    // region Pushes
+
+    /** A push from PushService: a call is coming (or its caller hung up before the phone could take it). */
+    fun handlePush(data: Map<String, String>) {
+        if (!started) return
+        val push = when (val result = PushContent.read(data, store.load().password, System.currentTimeMillis() / 1000)) {
+            is PushContent.Read -> result.push
+            is PushContent.Dropped -> {
+                AppLog.log("SipPhone: dropped a push because ${result.why}")
+                return
+            }
+        }
+        if (push.type == "cancel") {
+            cancelledPushes.addLast(push.callId)
+            while (cancelledPushes.size > 20) cancelledPushes.removeFirst()
+            if (pushed?.pushCallId == push.callId) {
+                AppLog.log("SipPhone: the caller hung up before the INVITE arrived, ending the call screen")
+                endPushed(declined = false)
+            }
+            // Otherwise its INVITE already came, and the PBX's CANCEL ends it.
+            return
+        }
+        when {
+            push.callId in cancelledPushes -> AppLog.log("SipPhone: push for a call its caller already hung up, ignoring it")
+            pushed?.pushCallId == push.callId -> AppLog.log("SipPhone: the same call pushed again, ignoring it")
+            // Already on a call (or its INVITE came first): the PBX's INVITE is turned away as busy, or is this call.
+            pushed != null || hasLiveCall() -> AppLog.log("SipPhone: push for a call while another is going on")
+            else -> showPushedCall(push)
+        }
+        wakeForPush()
+    }
+
+    private fun showPushedCall(push: PushContent) {
+        AppLog.log("SipPhone: push for a call from ${push.caller}, ringing and waiting for the INVITE")
+        pushed = PushedCall(push.callId)
+        declineNextInviteUntil = 0
+        _state.update {
+            it.copy(lastCallError = null, phase = CallPhase.INCOMING, remoteParty = push.callerName, isConnecting = false)
+        }
+        main.postDelayed(pushTimeout, INVITE_WAIT)
+        telecom.addPushed(push.callerName, push.caller)
+    }
+
+    /** Answer on the call screen, a watch or in the car before the INVITE: answer it when it comes. */
+    fun answerPushed(): Boolean {
+        val waiting = pushed ?: return false
+        if (!waiting.answered) {
+            AppLog.log("SipPhone: answered before the INVITE arrived, answering it when it comes")
+            waiting.answered = true
+            _state.update { it.copy(isConnecting = true) }
+        }
+        return true
+    }
+
+    /** Declined before the INVITE: it's turned away as busy (486) when it comes, as a ringing call is. */
+    fun declinePushed() {
+        pushed ?: return
+        AppLog.log("SipPhone: declined before the INVITE arrived, it'll be turned away as busy (486)")
+        declineNextInviteUntil = SystemClock.elapsedRealtime() + INVITE_WAIT
+        endPushed(declined = true)
+    }
+
+    private fun endPushed(declined: Boolean) {
+        main.removeCallbacks(pushTimeout)
+        pushed = null
+        telecom.endPushed(declined)
+        _state.update { it.copy(phase = CallPhase.ENDED, isConnecting = false) }
+        main.postDelayed({ returnToIdleIfNoCalls() }, 1500)
+    }
+
+    /**
+     * The INVITE of a call a push showed: it joins that call, and is answered if Answer was tapped already.
+     * One call at a time: the first INVITE while a pushed call waits is its call, as on the iPhone.
+     */
+    private fun attachToPushedCall(call: Call, remote: String, waiting: PushedCall) {
+        AppLog.log("SipPhone: INVITE matched to the pushed call")
+        main.removeCallbacks(pushTimeout)
+        pushed = null
+        _state.update { it.copy(phase = CallPhase.INCOMING, remoteParty = remote) }
+        telecom.add(call, remote)
+        if (waiting.answered) {
+            // Not from inside linphone's state callback.
+            main.post {
+                if (call.isRinging()) {
+                    AppLog.log("SipPhone: answering the INVITE (Answer was tapped before it came)")
+                    call.accept()
+                }
+            }
+        }
+    }
+
+    // endregion
 
     private fun handle(call: Call, state: Call.State, message: String) {
         val address = call.remoteAddress
@@ -520,6 +710,17 @@ object SipManager {
 
         when (state) {
             Call.State.IncomingReceived, Call.State.PushIncomingReceived -> {
+                pushed?.let {
+                    attachToPushedCall(call, remote, it)
+                    return
+                }
+                if (SystemClock.elapsedRealtime() < declineNextInviteUntil) {
+                    AppLog.log("SipPhone: INVITE for a call declined before it arrived, declining it as busy (486)")
+                    declineNextInviteUntil = 0
+                    turnedAway += call.id
+                    call.decline(Reason.Busy)
+                    return
+                }
                 if (core.calls.any { it.id != call.id && it.isLive() }) {
                     // One call at a time, as on the iPhone: turn the new caller away without touching the current call.
                     AppLog.log("SipPhone: second incoming call while busy, declining it as busy (486)")
@@ -544,7 +745,7 @@ object SipManager {
             Call.State.Connected, Call.State.StreamsRunning -> {
                 _state.update {
                     it.copy(
-                        phase = CallPhase.ACTIVE, isOnHold = false, isHeldByRemote = false,
+                        phase = CallPhase.ACTIVE, isOnHold = false, isHeldByRemote = false, isConnecting = false,
                         connectedAt = it.connectedAt ?: SystemClock.elapsedRealtime(),
                     )
                 }
@@ -560,7 +761,7 @@ object SipManager {
                     state == Call.State.Error -> message.ifEmpty { "Call failed" }
                     else -> null
                 }
-                _state.update { it.copy(phase = CallPhase.ENDED, lastCallError = error ?: it.lastCallError) }
+                _state.update { it.copy(phase = CallPhase.ENDED, isConnecting = false, lastCallError = error ?: it.lastCallError) }
                 AppLog.log("SipPhone call ended: state=$state message=$message error=${error ?: "-"}")
                 // Close the call screen shortly after, even if linphone's Released event comes late or never.
                 android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ returnToIdleIfNoCalls() }, 1500)
@@ -581,6 +782,6 @@ object SipManager {
 
     // endregion
 
-    /** How long a registration lasts without a push token: an hour, as linphone does by default. */
-    private const val AWAKE_REGISTRATION = 3600
+    /** How long a call shown from a push waits for its INVITE, in ms, as on the iPhone. */
+    private const val INVITE_WAIT = 25_000L
 }

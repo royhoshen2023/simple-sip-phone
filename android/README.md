@@ -8,13 +8,13 @@ iPhone app's rules and wording; each Kotlin file names the Swift file it mirrors
 
 | Works now | Still to come |
 |---|---|
-| Account, registration, "Failed: Forbidden" explained, no retries after a wrong password | Ringing while the app is closed (pushes through Firebase, with the module and relay) |
-| Keypad, Redial, outgoing and incoming calls while the app is running | Recents and missed-call notifications |
-| Android's call system: Bluetooth headsets, watches and cars can answer and hang up | Help with phones that stop apps in the background |
-| Call notification: Answer and Decline, full screen on a locked phone, then Hang up | Google Play listing and a closed test |
-| Mute, speaker or Bluetooth, hold, keypad tones (door codes) | Extensions, Recordings and Do Not Disturb (0.2) |
-| Setup links from the MikoPBX module | Android Auto (planned later) |
-| Share log (Account tab) | |
+| Account, registration, "Failed: Forbidden" explained, no retries after a wrong password | Recents and missed-call notifications |
+| Keypad, Redial, outgoing and incoming calls | Help with phones that stop apps in the background |
+| Ringing after the app was closed: pushes through Firebase, with module 1.13.0 and the relay (see below) | Google Play listing and a closed test |
+| Android's call system: Bluetooth headsets, watches and cars can answer and hang up | Extensions, Recordings and Do Not Disturb (0.2) |
+| Call notification: Answer and Decline, full screen on a locked phone, then Hang up | Android Auto (planned later) |
+| Mute, speaker or Bluetooth, hold, keypad tones (door codes) | |
+| Setup links from the MikoPBX module, Share log (Account tab) | |
 
 ## Install a test build
 
@@ -42,10 +42,33 @@ You need JDK 21 and the Android SDK (Android Studio has both). From this folder:
 ./gradlew testDebugUnitTest assembleDebug
 ```
 
-The APK is `app/build/outputs/apk/debug/app-debug.apk`. Android Studio opens this folder as a project, too.
+The APK is `app/build/outputs/apk/debug/app-debug.apk`. It rings after being closed only if
+`app/google-services.json` is there (next section); without it, it builds and works the same otherwise, and
+the Account tab says calls ring only while the app is running. Android Studio opens this folder as a project, too.
 The screens have previews with made-up details in `app/src/debug/.../ui/Previews.kt`, which Android Studio
 shows, or the Android CLI renders without a phone (`android preview list` and `android preview render`, run
 from `app/`).
+
+## Pushes (ringing after the app was closed)
+
+When the app is closed (swiped away, or stopped by Android), nothing of it runs to answer the PBX. As on the
+iPhone, the PBX wakes it with a push: the MikoPBX module (1.13.0 or later) sends it through the SipPhone push
+relay, which passes it to Google's Firebase Cloud Messaging (FCM), which starts the app. The caller's details
+in it are encrypted with the extension's SIP password, so the relay, Firebase and Google can't read them.
+
+- **Registration:** with a push token, the REGISTER's Contact carries `pn-provider=fcm;pn-prid=<token>;pn-param=<Firebase project id>`
+  and asks for 7 days, so the extension stays online while the app is closed (the module allows it).
+- **A call's push** (`push/PushService.kt`, `push/PushContent.kt`): the app decrypts it, shows the call ringing at
+  once and registers again; the PBX waits for that REGISTER and then sends the INVITE, which joins the call on
+  screen. Answer or Decline before the INVITE is applied when it comes (Decline turns it away as busy); no
+  INVITE within 25 seconds, or a "cancel" push because the caller hung up, ends it.
+- **Firebase's settings** come from `app/google-services.json`, which `app/build.gradle.kts` reads itself (no
+  Google Gradle plugin). The file isn't secret (Firebase says so; restrict its API key in Google Cloud to the
+  two apps). It needs both apps, `com.royhoshen2023.sipphone` and `com.royhoshen2023.sipphone.dev`.
+- **The relay** sends to FCM with a Firebase service-account key that stays on the relay's server, never in
+  this repository: see [push-relay/README.md](../push-relay/README.md).
+- A phone without Google Play services can't receive pushes, and Android delivers none to an app that was
+  force-stopped in Settings until it's opened again. Some phone makers also stop apps that were swiped away.
 
 ## How it works
 
@@ -57,8 +80,9 @@ from `app/`).
   microphone going only with one. Its notification is the call's: Answer and Decline, full screen on a locked
   phone, then Hang up. Answer opens the call screen and answers there, because Android lets an app use the
   microphone only while it's on screen or already in a call.
-- **Ringing:** the phone's own ringtone through linphone, which leaves it out in silent and vibrate modes, and
-  Android mutes it under Do Not Disturb. The service vibrates as the phone does for calls.
+- **Ringing:** the service plays the phone's own ringtone, from the push on for a call a push announced, and
+  vibrates as the phone does for calls. No ringtone in silent and vibrate modes, nor under Do Not Disturb unless
+  it lets calls from anyone through.
 - **The password** is encrypted with a key kept in the phone's Android Keystore. Nothing is backed up.
 - **Rejected password:** as on the iPhone (see the main README's Notes), with the same hash of the credentials.
 
@@ -73,9 +97,12 @@ All under `app/src/main/kotlin/com/royhoshen2023/sipphone/`:
 - `sip/DialTarget.kt`: what a typed number or address calls
 - `sip/AppLog.kt`: the log, and the lines kept for Share log
 - `telecom/CallController.kt`: the calls in Android's call system (`CallKitManager.swift`)
-- `telecom/CallService.kt`: the foreground service, the call notification and its buttons
+- `telecom/CallService.kt`: the foreground service, the ringtone, the call notification and its buttons
+- `push/PushService.kt`: Firebase pushes and the push token (`PushKitManager.swift`)
+- `push/PushContent.kt`: opening a push's encrypted box (`PushContent` in `PushKitManager.swift`)
+- `push/PushRegistration.kt`: the push parameters in the REGISTER (`SipManager.pushContactParameters`)
 - `MainActivity.kt`, `CallActivity.kt`: the tabs; the call screen over the lock screen
 - `ui/`: the Keypad, Account and call screens, the setup link sheet, the theme, and the call screen's icons
 
-Unit tests (`app/src/test/`) check setup links against the module's own encoding, the dialing rules and the
-rejected-password hash.
+Unit tests (`app/src/test/`) check setup links against the module's own encoding, pushes against a box made by
+the module's own `PushSender::seal`, the push parameters, the dialing rules and the rejected-password hash.

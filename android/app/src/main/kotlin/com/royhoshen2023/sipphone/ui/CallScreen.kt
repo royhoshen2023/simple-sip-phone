@@ -106,10 +106,11 @@ fun CallScreen(state: SipState, answer: () -> Unit = rememberAnswer()) {
 
             Spacer(Modifier.height(32.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(80.dp), modifier = Modifier.padding(bottom = 32.dp)) {
-                RoundButton(Icons.Filled.CallEnd, if (state.phase == CallPhase.INCOMING) "Decline" else "Hang up", CallRed) {
+                val ringing = state.phase == CallPhase.INCOMING && !state.isConnecting
+                RoundButton(Icons.Filled.CallEnd, if (ringing) "Decline" else "Hang up", CallRed) {
                     SipManager.hangUp()
                 }
-                if (state.phase == CallPhase.INCOMING) RoundButton(Icons.Filled.Call, "Answer", CallGreen, answer)
+                if (ringing) RoundButton(Icons.Filled.Call, "Answer", CallGreen, answer)
             }
         }
     }
@@ -131,7 +132,7 @@ private fun rememberAnswer(): () -> Unit {
 
 @Composable
 private fun statusText(state: SipState): String = when (state.phase) {
-    CallPhase.INCOMING -> "Incoming call"
+    CallPhase.INCOMING -> if (state.isConnecting) "Connecting…" else "Incoming call"
     CallPhase.OUTGOING -> "Calling…"
     CallPhase.ACTIVE -> when {
         state.isOnHold -> "On hold"

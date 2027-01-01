@@ -242,6 +242,8 @@ your own iPhone you need a Mac with Xcode and an Apple ID (a free one works): fo
 | [AndroidX](https://developer.android.com/jetpack/androidx) (Jetpack Compose, Core-Telecom, Material 3) © The Android Open Source Project | Apache License 2.0 | The Android app's screens and calls |
 | [Kotlin](https://kotlinlang.org) standard library and coroutines © JetBrains | Apache License 2.0 | The Android app |
 | [Material Icons](https://github.com/google/material-design-icons) © Google | Apache License 2.0 | The Android call screen's icons (`android/.../ui/icons/`) |
+| [Firebase Cloud Messaging](https://github.com/firebase/firebase-android-sdk) © Google | Apache License 2.0; it brings Google Play services libraries, which are under Google's [Android SDK licence](https://developer.android.com/studio/terms) | Pushes that wake the Android app for calls |
+| [JSON-java](https://github.com/stleary/JSON-java) (org.json) | Public domain | The Android app's unit tests only |
 
 The app is built on linphone-sdk, which is GPLv3, so the app as distributed is GPLv3 too.
 Anyone who gets the app from the App Store or TestFlight can get its complete source here.

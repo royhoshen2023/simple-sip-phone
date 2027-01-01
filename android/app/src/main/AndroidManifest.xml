@@ -83,6 +83,15 @@
             android:name=".telecom.CallActionReceiver"
             android:exported="false" />
 
+        <!-- Pushes from the MikoPBX module, through the SipPhone relay and Firebase (see push/PushService.kt). -->
+        <service
+            android:name=".push.PushService"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="com.google.firebase.MESSAGING_EVENT" />
+            </intent-filter>
+        </service>
+
         <!-- Share log on the Account tab. -->
         <provider
             android:name="androidx.core.content.FileProvider"

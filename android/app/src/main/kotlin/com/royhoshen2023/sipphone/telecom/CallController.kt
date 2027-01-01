@@ -48,19 +48,43 @@ class CallController(private val context: Context) {
         }
     }
 
+    /** The call in Android's call system (the app has one at a time). */
+    private var current: TelecomCall? = null
+
     /**
      * A call has started ringing or dialing: add it to Android's call system, then start the call service
      * (Android's guide: add the call, then startForeground, which the call system allows from the background).
+     * The INVITE of a call a push already showed joins that call instead.
      */
     fun add(call: Call, displayName: String) {
+        current?.takeIf { it.call == null && call.dir == Call.Dir.Incoming }?.let {
+            it.attach(call)
+            return
+        }
+        add(TelecomCall(call), displayName, Uri.parse(call.remoteAddress.asStringUriOnly()), call.dir == Call.Dir.Incoming)
+    }
+
+    /** A push says a call is coming: ring now, before its INVITE arrives (see SipManager.handlePush). */
+    fun addPushed(displayName: String, number: String) {
+        add(TelecomCall(null), displayName, Uri.fromParts("sip", number, null), incoming = true)
+    }
+
+    /** The pushed call ended before its INVITE arrived: declined here, or missed. */
+    fun endPushed(declined: Boolean) {
+        current?.takeIf { it.call == null }?.endWithoutInvite(declined)
+    }
+
+    private fun add(entry: TelecomCall, displayName: String, address: Uri, incoming: Boolean) {
         if (!isEnabled) {
             CallService.start(context)
             return
         }
+        current = entry
+        entry.onFinished = { if (current === entry) current = null }
         val attributes = CallAttributesCompat(
             displayName,
-            Uri.parse(call.remoteAddress.asStringUriOnly()),
-            if (call.dir == Call.Dir.Incoming) CallAttributesCompat.DIRECTION_INCOMING else CallAttributesCompat.DIRECTION_OUTGOING,
+            address,
+            if (incoming) CallAttributesCompat.DIRECTION_INCOMING else CallAttributesCompat.DIRECTION_OUTGOING,
             CallAttributesCompat.CALL_TYPE_AUDIO_CALL,
             CallAttributesCompat.SUPPORTS_SET_INACTIVE,
         )
@@ -69,23 +93,33 @@ class CallController(private val context: Context) {
             try {
                 callsManager.addCall(
                     attributes,
-                    { _ -> onMain { if (!SipManager.answerFromSystem(call)) error("the call isn't ringing") } },
-                    { _ -> onMain { SipManager.endFromSystem(call) } },
-                    { onMain { if (!SipManager.setOnHold(false, call)) error("the call can't be resumed now") } },
-                    { onMain { if (!SipManager.setOnHold(true, call)) error("the call can't be held now") } },
+                    { _ ->
+                        onMain {
+                            val call = entry.call
+                            when {
+                                // Answered on a watch or in the car before the INVITE: answered when it comes.
+                                call == null -> if (SipManager.answerPushed()) entry.answered = true else error("the call is over")
+                                !SipManager.answerFromSystem(call) -> error("the call isn't ringing")
+                            }
+                        }
+                    },
+                    { _ -> onMain { entry.call?.let { SipManager.endFromSystem(it) } ?: SipManager.declinePushed() } },
+                    { onMain { entry.call?.takeIf { SipManager.setOnHold(false, it) } ?: error("the call can't be resumed now") } },
+                    { onMain { entry.call?.takeIf { SipManager.setOnHold(true, it) } ?: error("the call can't be held now") } },
                 ) {
                     added = true
                     // linphone's objects belong to the main thread.
                     val control = this
                     launch(Dispatchers.Main.immediate) {
                         CallService.start(context)
-                        TelecomCall(call, control).start()
+                        entry.added(control)
                     }
                 }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 AppLog.log("SipPhone: Android's call system didn't take the call: $e")
+                if (current === entry) current = null
                 // The call still shows in the app and its notification; it's never declined for this.
                 if (!added) CallService.start(context)
             }
@@ -95,19 +129,27 @@ class CallController(private val context: Context) {
     private suspend fun onMain(block: () -> Unit) = withContext(Dispatchers.Main.immediate) { block() }
 }
 
-/** One call in Android's call system: tells it what linphone's call does. */
-private class TelecomCall(private val call: Call, private val control: CallControlScope) {
-    private var answered = false
+/**
+ * One call in Android's call system: tells it what linphone's call does. A call shown from a push has no
+ * linphone call until its INVITE arrives ([attach]).
+ */
+private class TelecomCall(var call: Call?) {
+    /** Android's call system has the call. */
+    private var control: CallControlScope? = null
+    /** Answered, as Android's call system knows. */
+    var answered = false
+    var onFinished: () -> Unit = {}
     private var finished = false
     private var mutedBySystem = false
+    /** Ended before Android's call system had it: the cause to give it once it does. */
+    private var endedEarly: Int? = null
 
     private val listener = object : CallListenerStub() {
         override fun onStateChanged(call: Call, state: Call.State, message: String) = follow(state)
     }
 
-    fun start() {
-        call.addListener(listener)
-        follow(call.state)
+    fun added(control: CallControlScope) {
+        this.control = control
         // Muted from a car or headset: follow it, and unmute only what was muted that way (as Linphone does).
         control.isMuted.onEach { muted ->
             withContext(Dispatchers.Main.immediate) {
@@ -117,41 +159,75 @@ private class TelecomCall(private val call: Call, private val control: CallContr
                 }
             }
         }.launchIn(control)
+        endedEarly?.let { disconnect(it); return }
+        call?.let { follow(it) }
+    }
+
+    /** The INVITE for the call a push showed. */
+    fun attach(call: Call) {
+        this.call = call
+        if (control != null) follow(call)
+    }
+
+    private fun follow(call: Call) {
+        call.addListener(listener)
+        follow(call.state)
+    }
+
+    /** No INVITE came for the pushed call: the caller hung up, it timed out, or it was declined here. */
+    fun endWithoutInvite(declined: Boolean) {
+        val cause = when {
+            declined -> DisconnectCause.REJECTED
+            answered -> DisconnectCause.REMOTE   // answered on a watch or in the car, and the caller hung up
+            else -> DisconnectCause.MISSED
+        }
+        if (control == null) {
+            endedEarly = cause
+            finished = true
+            onFinished()
+        } else {
+            disconnect(cause)
+        }
     }
 
     private fun follow(state: Call.State) {
         when (state) {
             Call.State.Connected, Call.State.StreamsRunning -> if (!answered) {
                 answered = true
-                act("answer") {
-                    if (call.dir == Call.Dir.Incoming) control.answer(CallAttributesCompat.CALL_TYPE_AUDIO_CALL) else control.setActive()
-                }
+                val incoming = call?.dir == Call.Dir.Incoming
+                act("answer") { if (incoming) answer(CallAttributesCompat.CALL_TYPE_AUDIO_CALL) else setActive() }
             }
-            Call.State.Pausing -> act("hold") { control.setInactive() }
-            Call.State.Resuming -> act("resume") { control.setActive() }
+            Call.State.Pausing -> act("hold") { setInactive() }
+            Call.State.Resuming -> act("resume") { setActive() }
             Call.State.End, Call.State.Error, Call.State.Released -> finish()
             else -> {}
         }
     }
 
     private fun finish() {
+        val call = call ?: return
         if (finished) return
-        finished = true
         call.removeListener(listener)
         // Android accepts only these four causes from a calling app.
         val endedHere = SipManager.wasEndedHere(call)
-        val cause = when {
+        disconnect(when {
             call.dir == Call.Dir.Incoming && !answered -> if (endedHere) DisconnectCause.REJECTED else DisconnectCause.MISSED
             endedHere -> DisconnectCause.LOCAL
             else -> DisconnectCause.REMOTE
-        }
-        act("end") { control.disconnect(DisconnectCause(cause)) }
+        })
     }
 
-    private fun act(what: String, request: suspend () -> CallControlResult) {
+    private fun disconnect(cause: Int) {
+        finished = true
+        onFinished()
+        act("end") { disconnect(DisconnectCause(cause)) }
+    }
+
+    private fun act(what: String, request: suspend CallControlScope.() -> CallControlResult) {
+        val control = control ?: return
         control.launch {
             try {
-                val result = request()
+                val result = control.request()
                 if (result is CallControlResult.Error) AppLog.log("SipPhone: Android's call system couldn't $what the call: $result")
             } catch (e: Exception) {
                 AppLog.log("SipPhone: Android's call system couldn't $what the call: $e")

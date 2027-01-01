@@ -18,6 +18,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import com.royhoshen2023.sipphone.sip.AccountSettings
 import com.royhoshen2023.sipphone.sip.AudioRoute
 import com.royhoshen2023.sipphone.sip.CallPhase
+import com.royhoshen2023.sipphone.sip.PushAvailability
 import com.royhoshen2023.sipphone.sip.RegistrationProblem
 import com.royhoshen2023.sipphone.sip.SetupLink
 import com.royhoshen2023.sipphone.sip.SipState
@@ -50,9 +51,19 @@ fun AccountPreview() = Screen {
     AccountScreen(SipState(registrationText = "Failed: wrong password", problem = RegistrationProblem.WRONG_PASSWORD), account)
 }
 
+@Preview(name = "Account, push on", widthDp = 393, heightDp = 420, showBackground = true)
+@Composable
+fun AccountPushPreview() = Screen { AccountScreen(registered.copy(push = PushAvailability.ON), account) }
+
 @Preview(name = "Incoming call", widthDp = 393, heightDp = 780, showBackground = true)
 @Composable
 fun IncomingPreview() = Screen { CallScreen(SipState(phase = CallPhase.INCOMING, remoteParty = "Dana Levi"), answer = {}) }
+
+@Preview(name = "Answered before the INVITE", widthDp = 393, heightDp = 780, showBackground = true)
+@Composable
+fun ConnectingPreview() = Screen {
+    CallScreen(SipState(phase = CallPhase.INCOMING, remoteParty = "Dana Levi", isConnecting = true), answer = {})
+}
 
 @Preview(name = "In a call", widthDp = 393, heightDp = 780, showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
 @Composable
