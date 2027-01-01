@@ -1,0 +1,48 @@
+{
+  "project_info": {
+    "project_number": "1037771894374",
+    "project_id": "simple-sip-phone",
+    "storage_bucket": "simple-sip-phone.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:1037771894374:android:00a4f1a3ea49c9a1fd87a7",
+        "android_client_info": {
+          "package_name": "com.royhoshen2023.sipphone"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyD7lliN6K3NWdc0FO9y5omDaPthKMELZjU"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:1037771894374:android:7a87e08bd9bc6308fd87a7",
+        "android_client_info": {
+          "package_name": "com.royhoshen2023.sipphone.dev"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyD7lliN6K3NWdc0FO9y5omDaPthKMELZjU"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

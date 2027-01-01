@@ -62,9 +62,15 @@ in it are encrypted with the extension's SIP password, so the relay, Firebase an
   once and registers again; the PBX waits for that REGISTER and then sends the INVITE, which joins the call on
   screen. Answer or Decline before the INVITE is applied when it comes (Decline turns it away as busy); no
   INVITE within 25 seconds, or a "cancel" push because the caller hung up, ends it.
-- **Firebase's settings** come from `app/google-services.json`, which `app/build.gradle.kts` reads itself (no
-  Google Gradle plugin). The file isn't secret (Firebase says so; restrict its API key in Google Cloud to the
-  two apps). It needs both apps, `com.royhoshen2023.sipphone` and `com.royhoshen2023.sipphone.dev`.
+- **Firebase's settings** come from `app/google-services.json` (Firebase project `simple-sip-phone`), which
+  `app/build.gradle.kts` reads itself (no Google Gradle plugin). It lists both apps, `com.royhoshen2023.sipphone`
+  and `com.royhoshen2023.sipphone.dev`. The file isn't secret (Firebase says so), but its API key should only
+  work for these apps: in [Google Cloud console](https://console.cloud.google.com/apis/credentials?project=simple-sip-phone)
+  → **APIs & Services → Credentials** → the Android key Firebase made → **Application restrictions: Android apps**,
+  add `com.royhoshen2023.sipphone.dev` with the debug key's SHA-1
+  `E9:FB:0B:89:AC:E6:95:F8:4A:AA:A0:DB:51:C9:82:CC:C3:76:96:9C`, and, before the Play release,
+  `com.royhoshen2023.sipphone` with the Play app signing key's SHA-1 (Play Console → Test and release → App
+  integrity). An app missing there gets no push token. Firebase itself doesn't need the SHA-1s.
 - **The relay** sends to FCM with a Firebase service-account key that stays on the relay's server, never in
   this repository: see [push-relay/README.md](../push-relay/README.md).
 - A phone without Google Play services can't receive pushes, and Android delivers none to an app that was
