@@ -384,6 +384,22 @@ object SipManager {
         params.expires = PushRegistration.expires(pushToken, PushService.project)
     }
 
+    /** Share log's first lines: pushes and the registration now, whatever the log still holds. */
+    fun diagnostics(): String {
+        val s = _state.value
+        val push = when (s.push) {
+            PushAvailability.ON -> "on, project ${PushService.project}, token ${pushToken?.take(8) ?: "?"}…"
+            PushAvailability.GETTING_TOKEN -> "waiting for a token from Firebase"
+            PushAvailability.UNAVAILABLE -> "no token from Firebase (Google Play services?)"
+            PushAvailability.NOT_IN_BUILD -> "not in this build"
+        }
+        val params = if (started) core.defaultAccount?.params else null
+        val registration = if (params == null) "no account" else
+            "${s.registrationText}, ${params.transport}, expires ${params.expires} s, " +
+                if (params.contactUriParameters.isNullOrEmpty()) "no push parameters" else "with push parameters"
+        return "Push: $push\nRegistration: $registration"
+    }
+
     /** The app came to the screen: register again, so the PBX has the phone's current address. */
     fun appBecameActive() {
         if (!started) return

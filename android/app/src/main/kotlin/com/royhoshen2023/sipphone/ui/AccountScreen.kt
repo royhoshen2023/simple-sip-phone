@@ -165,7 +165,7 @@ fun AccountScreen(state: SipState, settings: AccountSettings, modifier: Modifier
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             OutlinedButton(onClick = { shareLog(context) }) { Text("Share log") }
-            Text("SipPhone ${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.labelSmall,
+            Text("SipPhone ${BuildConfig.VERSION_NAME} (build ${BuildConfig.VERSION_CODE})", style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
@@ -224,7 +224,10 @@ private fun missingPermissions(context: Context): List<Missing> {
 private fun shareLog(context: Context) {
     val dir = File(context.cacheDir, "logs").apply { mkdirs() }
     val file = File(dir, "sipphone-log.txt")
-    file.writeText("SipPhone ${BuildConfig.VERSION_NAME}, Android ${Build.VERSION.RELEASE}, ${Build.MANUFACTURER} ${Build.MODEL}\n\n${AppLog.text()}\n")
+    file.writeText(
+        "SipPhone ${BuildConfig.VERSION_NAME} (build ${BuildConfig.VERSION_CODE}), Android ${Build.VERSION.RELEASE}, " +
+            "${Build.MANUFACTURER} ${Build.MODEL}\n${SipManager.diagnostics()}\n\n${AppLog.text()}\n"
+    )
     val uri = FileProvider.getUriForFile(context, "${context.packageName}.logs", file)
     val send = Intent(Intent.ACTION_SEND)
         .setType("text/plain")
