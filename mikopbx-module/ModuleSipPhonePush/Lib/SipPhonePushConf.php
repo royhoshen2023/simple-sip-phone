@@ -13,16 +13,16 @@ class SipPhonePushConf extends ConfigClass
 {
     public const CONTEXT = 'sipphone-push';
 
-    /** Longest registration accepted from the iPhone app: 7 days (SipPhone 0.0.5+ asks for it). */
+    /** Longest registration accepted from the SipPhone app: 7 days (iPhone 0.0.5+ and Android ask for it). */
     public const APP_MAX_EXPIRATION = 604800;
 
-    /** Extensions that use the iPhone app (have a push token), loaded once per config run. */
+    /** Extensions that use the SipPhone app (have a push token), loaded once per config run. */
     private ?array $appExtensions = null;
 
     /**
-     * Keeps iPhone-app extensions "online" while the app sleeps in the background.
+     * Keeps SipPhone-app extensions "online" while the app sleeps in the background.
      *
-     * iOS suspends the app soon after it leaves the screen, so it can't answer Asterisk's
+     * iOS suspends the app soon after it leaves the screen (and Android stops it), so it can't answer Asterisk's
      * qualify OPTIONS or renew its registration. MikoPBX would then mark the contact unavailable
      * and remove it (remove_unavailable), and the registration (an hour, as the app used to ask)
      * would run out, so the extension shows offline. For extensions that registered

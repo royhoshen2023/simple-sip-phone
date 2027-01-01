@@ -98,6 +98,11 @@ The workflow refuses a tag whose version differs from `module.json` or has no ch
 checks the PHP files, builds the zip with `build.sh` and publishes the release with the zip attached.
 It starts when the tag is created, so tagging a `[ci skip]` commit works too.
 
+**1.13.0 (Android) needs the relay first.** Its Android pushes carry fields an older relay refuses, so
+update the relay on the NAS (with `FCM_SERVICE_ACCOUNT` in its `.env`, see
+[push-relay/README.md](push-relay/README.md)) before tagging `module-v1.13.0`. iPhone pushes are the
+same as before and work with either relay.
+
 If a tag was pushed but no release appeared (Actions shows no "Module release" run for it), delete
 the tag and push it again on the latest `main`:
 ```bash

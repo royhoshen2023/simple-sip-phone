@@ -44,7 +44,10 @@ class ModuleSipPhonePushController extends BaseController
         foreach (PushTokens::find(['order' => 'extension, updated_at DESC']) as $record) {
             $devices[] = [
                 'extension' => $record->extension,
-                'app'       => preg_replace('/\.voip$/', '', (string)$record->topic),
+                // iPhone: the app's bundle id; Android: its Firebase project id.
+                'app'       => $record->provider === 'fcm'
+                    ? 'Android: ' . $record->topic
+                    : 'iPhone: ' . preg_replace('/\.voip$/', '', (string)$record->topic),
                 'sandbox'   => $record->provider === 'apns.dev',
                 'token'     => substr((string)$record->token, 0, 8) . '…',
                 'seen'      => date('Y-m-d H:i', (int)$record->updated_at),

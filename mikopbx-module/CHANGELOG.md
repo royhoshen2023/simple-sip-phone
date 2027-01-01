@@ -3,6 +3,17 @@
 Download a version from the [Releases page](https://github.com/royhoshen2023/simple-sip-phone/releases/latest).
 Install it in MikoPBX under **Modules → Install from file**, then enable it. An update keeps its settings.
 
+## 1.13.0
+
+- **Android phones.** The module also wakes the SipPhone Android app (now being tested) for calls, the same
+  way as the iPhone app: the app's registration carries a Firebase push token, and the module sends the
+  encrypted call push through the SipPhone push relay, which passes it on to Google's Firebase Cloud Messaging.
+  Android phones always go through the relay, also when this PBX sends iPhone pushes with its own Apple key.
+  Staying online for 7 days, Do Not Disturb and removing a deleted app's registration work for them as well.
+  iPhones are unaffected.
+- The module's log and diagnostics say "phone" where they mean any phone, and the diagnostics hide the whole
+  push token in the list of registrations.
+
 ## 1.12.0
 
 - **A deleted app no longer looks registered.** When Apple refuses a push because the app is no longer

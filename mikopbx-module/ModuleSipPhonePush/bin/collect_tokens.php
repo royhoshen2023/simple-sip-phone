@@ -80,7 +80,7 @@ try {
         if ($pending !== [] && time() - $last > 3600) {
             file_put_contents($stamp, (string)time());
             SystemMessages::sysLogMsg(PushSender::LOG_TAG,
-                'Stay-online settings not applied yet for iPhone extensions ' . implode(', ', $pending)
+                'Stay-online settings not applied yet for SipPhone app extensions ' . implode(', ', $pending)
                 . ', reloading PJSIP', LOG_WARNING);
             \MikoPBX\Core\Asterisk\Configs\SIPConf::reload();
         }

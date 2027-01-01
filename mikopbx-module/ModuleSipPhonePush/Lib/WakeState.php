@@ -82,8 +82,8 @@ final class WakeState
                 : 'database put ' . self::FAMILY . ' ' . self::OURS . "/{$extension} {$want}");
             SystemMessages::sysLogMsg(PushSender::LOG_TAG, "Extension {$extension} shown as " . match ($want) {
                 'BUSY'        => 'busy: Do Not Disturb is on',
-                'NOT_INUSE'   => 'free: its iPhone app can be woken by a push',
-                'UNAVAILABLE' => 'unavailable: its iPhone didn\'t answer the last push',
+                'NOT_INUSE'   => 'free: its SipPhone app can be woken by a push',
+                'UNAVAILABLE' => 'unavailable: its phone didn\'t answer the last push',
                 default       => 'by its registration only again',
             }, LOG_INFO);
         }
@@ -127,7 +127,7 @@ final class WakeState
         if ($ours === 'BUSY') {
             $text .= ' (Do Not Disturb: shown as busy, calls go to its "on busy" forwarding)';
         } elseif (isset($db[self::FAILED . "/{$extension}"])) {
-            $text .= " (the iPhone didn't answer the last push; free again once it registers)";
+            $text .= " (the phone didn't answer the last push; free again once it registers)";
         } elseif ($ours === 'NOT_INUSE') {
             $text .= ' (set by this module: shown as free, a push wakes the app)';
         }

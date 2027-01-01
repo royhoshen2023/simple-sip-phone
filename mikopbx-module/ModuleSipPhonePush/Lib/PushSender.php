@@ -9,14 +9,17 @@ use Modules\ModuleSipPhonePush\Models\ModuleSipPhonePush;
 use Modules\ModuleSipPhonePush\Models\PushTokens;
 
 /**
- * Sends Apple VoIP pushes to wake the SipPhone app for incoming calls: through the SipPhone push
- * relay (no Apple key needed on the PBX), or straight to APNs with this PBX's own auth key.
+ * Sends pushes to wake the SipPhone app for incoming calls: Apple VoIP pushes to the iPhone app,
+ * through the SipPhone push relay (no Apple key needed on the PBX) or straight to APNs with this
+ * PBX's own auth key, and Firebase (FCM) messages to the Android app, always through the relay,
+ * which holds the app's Firebase key.
  *
  * Through the relay, the caller's number and name are encrypted for the phone with a key derived
  * from the extension's SIP password, so the relay only sees the push token and the call id.
  *
  * The app puts RFC 8599 push parameters in the Contact of its REGISTER, e.g.
  *   sip:201@10.0.0.5:5060;transport=tcp;pn-provider=apns.dev;pn-prid=<hex token>:voip;pn-param=TEAMID.com.example.app.voip
+ *   sip:201@10.0.0.6:5060;transport=tcp;pn-provider=fcm;pn-prid=<FCM token>;pn-param=<Firebase project id>
  * Asterisk keeps that URI, so we read the token from the extension's contacts and remember it,
  * because the contact disappears once a suspended app stops refreshing its registration.
  */
@@ -105,7 +108,9 @@ class PushSender
     }
 
     /**
-     * Extracts the APNs push target from a contact URI, or null if it has none.
+     * Extracts the push target from a contact URI, or null if it has none: for APNs the token
+     * (lowercase hex) and the app's VoIP topic, for FCM the token (case kept) and the Firebase
+     * project id as the topic.
      *
      * @return array{token: string, provider: string, topic: string}|null
      */
@@ -118,6 +123,16 @@ class PushSender
         }
 
         $provider = strtolower($params['pn-provider'] ?? '');
+        if ($provider === 'fcm') {
+            // The Android app: pn-prid is the whole FCM token, which contains ':' and is case-sensitive.
+            $token = $params['pn-prid'] ?? '';
+            $project = $params['pn-param'] ?? '';
+            if (!preg_match('/^[A-Za-z0-9_:-]{32,1000}$/', $token)
+                || !preg_match('/^[a-z][a-z0-9-]{4,28}[a-z0-9]$/', $project)) {
+                return null;
+            }
+            return ['token' => $token, 'provider' => 'fcm', 'topic' => $project];
+        }
         if ($provider !== 'apns' && $provider !== 'apns.dev') {
             return null;
         }
@@ -215,7 +230,7 @@ class PushSender
     }
 
     /**
-     * Extensions with a recent push token, i.e. that registered from the iPhone app.
+     * Extensions with a recent push token, i.e. that registered from the SipPhone app (iPhone or Android).
      *
      * @return string[]
      */
@@ -245,8 +260,8 @@ class PushSender
     }
 
     /**
-     * Apple says the app behind this token is gone (HTTP 410: deleted from the iPhone, or the phone was
-     * erased). Forgets the token and removes that iPhone's registration, so the extension shows as
+     * Apple or Google says the app behind this token is gone (HTTP 410: deleted from the phone, or the
+     * phone was erased). Forgets the token and removes that phone's registration, so the extension shows as
      * unregistered (or in the state of its other phones) instead of reachable for up to 7 days. The
      * extension itself, its settings and its other phones are left as they are.
      *
@@ -286,8 +301,8 @@ class PushSender
             }
         }
         $short = substr($token, 0, 8);
-        SystemMessages::sysLogMsg(self::LOG_TAG, "Apple says the app behind token {$short}… is no longer on the iPhone: "
-            . ($removed > 0 ? "removed that iPhone's registration of {$extension}" : "forgot it (no registration of {$extension} had it)"),
+        SystemMessages::sysLogMsg(self::LOG_TAG, "The push service says the app behind token {$short}… is no longer on that phone: "
+            . ($removed > 0 ? "removed that phone's registration of {$extension}" : "forgot it (no registration of {$extension} had it)"),
             LOG_WARNING);
         WakeState::refresh([$extension]);
     }
@@ -408,12 +423,13 @@ class PushSender
     }
 
     /**
-     * @return string 'ok', 'gone' (HTTP 410: the app is no longer on that iPhone), 'invalid' (Apple refuses
-     *                the token, e.g. for another app or environment: forget it) or 'error'
+     * @return string 'ok', 'gone' (HTTP 410: the app is no longer on that phone), 'invalid' (Apple or Google
+     *                refuses the token, e.g. for another app or environment: forget it) or 'error'
      */
     public function send(array $target, array $payload): string
     {
-        $relay = $this->mode() === 'relay';
+        // Android phones are always reached through the relay: only it has the app's Firebase key.
+        $relay = $this->mode() === 'relay' || $target['provider'] === 'fcm';
         [$code, $body, $error] = $relay ? $this->sendViaRelay($target, $payload) : $this->sendDirect($target, $payload);
 
         $reason = (string)(json_decode((string)$body, true)['reason'] ?? $error);
@@ -460,7 +476,7 @@ class PushSender
 
     /**
      * Posts the push to the relay, with the caller details encrypted for the phone. The relay
-     * answers with APNs' own status code and reason.
+     * answers with APNs' own status code and reason, and turns FCM's answers into APNs' ones.
      *
      * @return array{0:int,1:string,2:string} HTTP code, body, error
      */
@@ -481,12 +497,24 @@ class PushSender
         if ($enc === null) {
             return [0, '', "extension {$extension} has no SIP password to encrypt the push with"];
         }
-        $request = [
-            'token'       => (string)$target['token'],
-            'environment' => $target['provider'] === 'apns.dev' ? 'sandbox' : 'production',
-            'type'        => $type,
-            'callId'      => $callId,
-            'enc'         => $enc,
+        if ($target['provider'] === 'fcm') {
+            // Needs a relay that knows FCM (push-relay from January 2027): older ones refuse these fields (HTTP 400).
+            $request = [
+                'provider' => 'fcm',
+                'token'    => (string)$target['token'],
+                'project'  => (string)$target['topic'],
+            ];
+        } else {
+            // Exactly what earlier versions sent, so any relay takes it.
+            $request = [
+                'token'       => (string)$target['token'],
+                'environment' => $target['provider'] === 'apns.dev' ? 'sandbox' : 'production',
+            ];
+        }
+        $request += [
+            'type'   => $type,
+            'callId' => $callId,
+            'enc'    => $enc,
         ];
 
         $ch = curl_init($this->relayUrl() . '/v1/push');

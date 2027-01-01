@@ -56,7 +56,7 @@ class ExtensionsApiController extends Controller
         $this->response->setPayloadSuccess(['result' => true, 'data' => $list, 'you' => $me]);
     }
 
-    /** Not registered, but a push wakes its iPhone app: free for calls, as SIP presence shows it. */
+    /** Not registered, but a push wakes its SipPhone app: free for calls, as SIP presence shows it. */
     private static function shownStatus(string $status, bool $wakeable): string
     {
         return $wakeable && $status !== 'Available' ? 'Available' : $status;

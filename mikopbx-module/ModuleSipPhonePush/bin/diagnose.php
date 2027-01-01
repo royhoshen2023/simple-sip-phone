@@ -84,7 +84,7 @@ line('Last dialplan reload', is_file($stamp) ? date('Y-m-d H:i:s', (int)file_get
 echo "\n== Extensions with a push token (use the app) ==\n";
 $apps = PushSender::extensionsWithTokens();
 if ($apps === []) {
-    echo "(none yet: register the app on a real iPhone, then wait a minute)\n";
+    echo "(none yet: register the app on a real iPhone, or an Android phone with a push-enabled build, then wait a minute)\n";
 }
 $conf = new SipPhonePushConf();
 foreach ($apps as $ext) {
@@ -122,8 +122,9 @@ if ($extension !== '') {
     }
     foreach ($contacts as $c) {
         $p = PushSender::parsePushParams($c['uri']);
-        echo preg_replace('/pn-prid=[0-9a-fA-F]{8}[^;&]*/', 'pn-prid=…', $c['uri']) . "\n";
-        line('  push params', $p ? "{$p['provider']} " . substr($p['token'], 0, 8) . "… {$p['topic']}" : 'none (not the iPhone app, or the Simulator)');
+        echo preg_replace('/pn-prid=[^;]*/', 'pn-prid=…', $c['uri']) . "\n";
+        line('  push params', $p ? "{$p['provider']} " . substr($p['token'], 0, 8) . "… {$p['topic']}"
+            : 'none (not the SipPhone app, the iPhone Simulator, or an Android build without push)');
     }
     PushSender::rememberTokens($extension, $contacts);
 }
@@ -139,7 +140,7 @@ if ($extension !== '' && $action === 'push') {
     foreach ($targets as $t) {
         $result = $sender->send($t, $payload);
         line(substr($t['token'], 0, 8) . '…', "{$result} ({$sender->lastResult})"
-            . ($result === 'gone' ? ': the app is no longer on that iPhone; the next call removes its registration' : ''));
+            . ($result === 'gone' ? ': the app is no longer on that phone; the next call removes its registration' : ''));
     }
 }
 

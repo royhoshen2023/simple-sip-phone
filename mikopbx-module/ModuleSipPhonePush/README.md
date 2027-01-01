@@ -1,7 +1,8 @@
 # Simple Sip Phone module for MikoPBX (ModuleSipPhonePush)
 
 Wakes the **SipPhone** iOS app with an Apple VoIP push when its extension is called, so calls ring on the
-lock screen and Home Screen even when the app is closed.
+lock screen and Home Screen even when the app is closed. Since 1.13.0 it wakes the SipPhone Android app
+(being tested) the same way, through Firebase Cloud Messaging.
 
 ## How it works
 
@@ -24,6 +25,13 @@ know. The relay and Cloudflare in front of it see only the phone's push token, t
 time, and the app ignores pushes that don't decrypt. If you build the app yourself with your own Apple
 account, choose **This PBX, with my own Apple APNs key** instead, and the PBX sends straight to Apple
 as before. Modules upgraded from 1.4 that already have a key stored keep using it.
+
+**Android (v1.13.0):** the SipPhone Android app registers with `pn-provider=fcm`, its Firebase Cloud
+Messaging token in `pn-prid` and the app's Firebase project id in `pn-param`. The module wakes it the
+same way, with an FCM data message carrying the same encrypted box. These always go through the relay,
+whatever **Send pushes via** says, because only the relay holds the app's Firebase key, and they need a
+relay from January 2027 or later (which `push.hkb57.link` is). Staying online, Do Not Disturb and
+removing a deleted app's registration work for Android phones as for iPhones.
 
 **Staying online in the background (v1.3.0, 7 days since v1.6.0):** iOS suspends the app shortly after
 it leaves the screen, so it can't answer Asterisk's qualify OPTIONS or renew its registration. MikoPBX
@@ -135,7 +143,7 @@ https://www.simplesipphone.app/setup/#v=1&s=<server>&u=<extension>&p=<SIP passwo
 
 ## Requirements
 
-- MikoPBX 2024.1 or later, reachable by the iPhone (Wi-Fi or internet).
+- MikoPBX 2024.1 or later, reachable by the phone (Wi-Fi or internet).
 - With the relay (default): MikoPBX must reach `push.hkb57.link` on port 443 (outgoing).
 - With your own key: MikoPBX must reach `api.push.apple.com` and `api.sandbox.push.apple.com` on port
   443, and you need the **APNs auth key** of the Apple Developer team that built your copy of the app:
