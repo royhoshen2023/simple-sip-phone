@@ -16,22 +16,33 @@ import (
 	"time"
 )
 
-const maxBody = 4096
+const maxBody = 8192
 
 var (
 	tokenRe  = regexp.MustCompile(`^[0-9a-fA-F]{64,200}$`)
 	callIDRe = regexp.MustCompile(`^[A-Za-z0-9._-]{1,64}$`)
+	// FCM registration tokens: about 160 characters of letters, digits, ':', '_' and '-', case-sensitive.
+	fcmTokenRe = regexp.MustCompile(`^[A-Za-z0-9_:-]{32,1000}$`)
+	// Firebase project ids: 6-30 lowercase letters, digits and hyphens, starting with a letter.
+	projectRe = regexp.MustCompile(`^[a-z][a-z0-9-]{4,28}[a-z0-9]$`)
 )
 
 // pushRequest is what ModuleSipPhonePush posts. Caller details travel only inside enc, which
 // the PBX encrypted for the phone, so the relay can neither read nor forge them.
 type pushRequest struct {
-	Token       string `json:"token"`
+	// "apns" (or missing, as modules before 1.13.0 send) for the iPhone app, "fcm" for Android.
+	Provider string `json:"provider"`
+	Token    string `json:"token"`
+	// APNs only: "production" or "sandbox".
 	Environment string `json:"environment"`
-	Type        string `json:"type"`
-	CallID      string `json:"callId"`
-	Enc         string `json:"enc"`
+	// FCM only: the app's Firebase project id, which the app puts in pn-param.
+	Project string `json:"project"`
+	Type    string `json:"type"`
+	CallID  string `json:"callId"`
+	Enc     string `json:"enc"`
 }
+
+func (p *pushRequest) isFCM() bool { return p.Provider == "fcm" }
 
 // apnsPayload is the push the phone receives.
 type apnsPayload struct {
@@ -44,10 +55,20 @@ type apnsPayload struct {
 
 func (p *pushRequest) validate() error {
 	switch {
-	case !tokenRe.MatchString(p.Token):
+	case p.Provider != "" && p.Provider != "apns" && p.Provider != "fcm":
+		return errors.New(`provider must be "apns" or "fcm"`)
+	case p.isFCM() && !fcmTokenRe.MatchString(p.Token):
+		return errors.New("token must be the device's FCM registration token")
+	case p.isFCM() && !projectRe.MatchString(p.Project):
+		return errors.New("project must be the app's Firebase project id")
+	case p.isFCM() && p.Environment != "":
+		return errors.New("environment is for APNs only")
+	case !p.isFCM() && !tokenRe.MatchString(p.Token):
 		return errors.New("token must be the device's hex push token")
-	case p.Environment != "production" && p.Environment != "sandbox":
+	case !p.isFCM() && p.Environment != "production" && p.Environment != "sandbox":
 		return errors.New(`environment must be "production" or "sandbox"`)
+	case !p.isFCM() && p.Project != "":
+		return errors.New("project is for FCM only")
 	case p.Type != "call" && p.Type != "cancel":
 		return errors.New(`type must be "call" or "cancel"`)
 	case !callIDRe.MatchString(p.CallID):
@@ -66,6 +87,7 @@ type sender interface {
 
 type relay struct {
 	apns           sender
+	fcm            fcmSender // nil without a Firebase service account: Android phones can't be reached
 	perToken       *limiter
 	perClient      *limiter
 	clientIPHeader string
@@ -109,7 +131,10 @@ func (rl *relay) handlePush(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	token := strings.ToLower(req.Token)
+	token := req.Token
+	if !req.isFCM() {
+		token = strings.ToLower(token) // APNs tokens are hex; FCM tokens are case-sensitive
+	}
 	digest := sha256.Sum256([]byte(token))
 	if !rl.perToken.allow(hex.EncodeToString(digest[:])) {
 		reply(w, http.StatusTooManyRequests, "TooManyRequests")
@@ -117,13 +142,28 @@ func (rl *relay) handlePush(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	payload, _ := json.Marshal(apnsPayload{V: 1, Type: req.Type, CallID: req.CallID, Enc: req.Enc})
 	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
 	defer cancel()
-	res, err := rl.apns.send(ctx, req.Environment, token, payload)
+	var res apnsResult
+	var err error
+	if req.isFCM() {
+		if rl.fcm == nil {
+			reply(w, http.StatusServiceUnavailable, "FCMNotConfigured")
+			rl.logPush(req, token, http.StatusServiceUnavailable, "FCMNotConfigured (no Firebase service account)", started)
+			return
+		}
+		// FCM data values are strings; the same fields as the iPhone's push.
+		res, err = rl.fcm.send(ctx, req.Project, token, map[string]string{
+			"v": "1", "type": req.Type, "callId": req.CallID, "enc": req.Enc,
+		})
+	} else {
+		payload, _ := json.Marshal(apnsPayload{V: 1, Type: req.Type, CallID: req.CallID, Enc: req.Enc})
+		res, err = rl.apns.send(ctx, req.Environment, token, payload)
+	}
 	if err != nil {
-		rl.log.Printf("push env=%s token=%s… type=%s APNs unreachable: %v", req.Environment, token[:8], req.Type, err)
-		reply(w, http.StatusBadGateway, "APNsUnreachable")
+		service := map[bool]string{false: "APNs", true: "FCM"}[req.isFCM()]
+		rl.log.Printf("push provider=%s token=%s… type=%s %s unreachable: %v", req.provider(), token[:8], req.Type, service, err)
+		reply(w, http.StatusBadGateway, service+"Unreachable")
 		return
 	}
 	reply(w, res.status, res.reason)
@@ -144,13 +184,24 @@ func (rl *relay) clientIP(r *http.Request) string {
 	return host
 }
 
+// provider names the push service for the log: apns (production), apns.dev (sandbox) or fcm.
+func (p *pushRequest) provider() string {
+	switch {
+	case p.isFCM():
+		return "fcm"
+	case p.Environment == "sandbox":
+		return "apns.dev"
+	}
+	return "apns"
+}
+
 // logPush records the outcome without caller details, call id or IP.
 func (rl *relay) logPush(req pushRequest, token string, status int, reason string, started time.Time) {
 	if reason == "" {
 		reason = "-"
 	}
-	rl.log.Printf("push env=%s token=%s… type=%s status=%d reason=%s ms=%d",
-		req.Environment, token[:8], req.Type, status, reason, time.Since(started).Milliseconds())
+	rl.log.Printf("push provider=%s token=%s… type=%s status=%d reason=%s ms=%d",
+		req.provider(), token[:8], req.Type, status, reason, time.Since(started).Milliseconds())
 }
 
 // reply answers like APNs does: the status code, and {"reason": …} unless it succeeded.
@@ -167,7 +218,7 @@ func reply(w http.ResponseWriter, status int, reason string) {
 func jsonError(err error) string {
 	var tooBig *http.MaxBytesError
 	if errors.As(err, &tooBig) {
-		return "body over 4 KB"
+		return "body over 8 KB"
 	}
 	return err.Error()
 }

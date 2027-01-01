@@ -1,5 +1,6 @@
-// SipPhone push relay: holds the app's APNs auth key and forwards VoIP pushes from MikoPBX
-// servers running ModuleSipPhonePush, so PBX owners never need the key. See README.md.
+// SipPhone push relay: holds the app's APNs auth key and Firebase service account key, and forwards
+// call pushes from MikoPBX servers running ModuleSipPhonePush to iPhones (APNs) and Android phones
+// (FCM), so PBX owners never need either key. See README.md.
 package main
 
 import (
@@ -25,6 +26,8 @@ type config struct {
 	productionURL, sandboxURL     string
 	tokenBurst, clientBurst       int
 	tokenPerMinute, clientPerMin  float64
+	// Firebase: the service account key (JSON or base64 of it) or its file; optional.
+	fcmAccount, fcmAccountFile, fcmURL string
 }
 
 func env(name, fallback string) string {
@@ -57,6 +60,9 @@ func loadConfig() (config, error) {
 		clientIPHeader: env("CLIENT_IP_HEADER", ""),
 		productionURL:  strings.TrimRight(env("APNS_PRODUCTION_URL", "https://api.push.apple.com"), "/"),
 		sandboxURL:     strings.TrimRight(env("APNS_SANDBOX_URL", "https://api.sandbox.push.apple.com"), "/"),
+		fcmAccount:     env("FCM_SERVICE_ACCOUNT", ""),
+		fcmAccountFile: env("FCM_SERVICE_ACCOUNT_FILE", "/run/secrets/fcm_service_account"),
+		fcmURL:         strings.TrimRight(env("FCM_URL", "https://fcm.googleapis.com"), "/"),
 	}
 	if c.keyID == "" {
 		return c, errors.New("APNS_KEY_ID is not set: put the key's 10-character ID in .env next to the compose file, " +
@@ -113,6 +119,11 @@ func main() {
 		logger.Fatal(err)
 	}
 
+	account, fcmKey, err := loadServiceAccount(cfg.fcmAccount, cfg.fcmAccountFile)
+	if err != nil {
+		logger.Fatal(err)
+	}
+
 	rl := &relay{
 		apns: newAPNSClient(newTokenSigner(cfg.teamID, cfg.keyID, key), cfg.topic,
 			cfg.productionURL, cfg.sandboxURL, nil),
@@ -120,6 +131,11 @@ func main() {
 		perClient:      newLimiter(cfg.clientBurst, cfg.clientPerMin),
 		clientIPHeader: cfg.clientIPHeader,
 		log:            logger,
+	}
+	android := "Android off (no FCM_SERVICE_ACCOUNT)"
+	if account != nil {
+		rl.fcm = newFCMClient(account, fcmKey, cfg.fcmURL, nil)
+		android = "Firebase project " + account.ProjectID
 	}
 	go func() {
 		for range time.Tick(time.Minute) {
@@ -146,7 +162,7 @@ func main() {
 		srv.Shutdown(shutdown)
 	}()
 
-	logger.Printf("SipPhone push relay on %s: topic %s, team %s, key %s", cfg.listen, cfg.topic, cfg.teamID, cfg.keyID)
+	logger.Printf("SipPhone push relay on %s: topic %s, team %s, key %s; %s", cfg.listen, cfg.topic, cfg.teamID, cfg.keyID, android)
 	if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
 		logger.Fatal(err)
 	}

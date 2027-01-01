@@ -2,9 +2,10 @@
 # cloudflared connects out to Cloudflare, which serves https://<your hostname> and passes
 # requests to the relay over the compose network. Setup: README.md.
 #
-# Three values are needed: APNS_KEY_ID, APNS_KEY and TUNNEL_TOKEN. Put them in a file named
-# .env next to this one (see .env.example), or, on a NAS where that's awkward, replace the
-# ${...} below with the values themselves (keep this copy out of git then).
+# Three values are needed: APNS_KEY_ID, APNS_KEY and TUNNEL_TOKEN, plus FCM_SERVICE_ACCOUNT for
+# Android phones. Put them in a file named .env next to this one (see .env.example), or, on a NAS
+# where that's awkward, replace the ${...} below with the values themselves (keep this copy out of
+# git then).
 services:
   relay:
     build: .
@@ -15,6 +16,9 @@ services:
       # The .p8 file's contents: its base64 lines joined into one line (BEGIN/END lines optional).
       APNS_KEY: ${APNS_KEY:-}
       APNS_TOPIC: ${APNS_TOPIC:-com.royhoshen2023.sipphone.voip}
+      # Android phones: the Firebase service account key file, as one line of base64 (or its JSON).
+      # Without it, the relay serves iPhones only.
+      FCM_SERVICE_ACCOUNT: ${FCM_SERVICE_ACCOUNT:-}
       # Rate limits per PBX are counted by the address Cloudflare reports.
       CLIENT_IP_HEADER: CF-Connecting-IP
       TOKEN_BURST: ${TOKEN_BURST:-10}

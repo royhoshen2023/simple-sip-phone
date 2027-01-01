@@ -228,7 +228,7 @@ func TestInvalidRequestsAreRefused(t *testing.T) {
 		"topic":             request(map[string]any{"topic": "com.other.app.voip"}),
 		"two objects":       request(nil) + request(nil),
 		"not JSON":          "token=abc",
-		"too big":           request(map[string]any{"pad": strings.Repeat("x", 5000)}),
+		"too big":           request(map[string]any{"pad": strings.Repeat("x", 9000)}),
 	}
 	for name, body := range cases {
 		if status, reason := h.post(body); status != 400 || !strings.HasPrefix(reason, "BadRequest") {
