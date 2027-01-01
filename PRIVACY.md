@@ -1,41 +1,52 @@
 # Privacy Policy: Simple Sip Phone
 
-_Effective 31 December 2026_
+_Effective 1 January 2027_
 
-Simple Sip Phone is a phone app for your own office phone system (PBX). It is built so that
-**the developer never receives your calls, contacts or account details**: there is no account
-with us, no analytics, no advertising and no tracking. The only service the developer runs is
-an optional push relay that passes incoming-call notifications from your PBX to Apple. Who is
+Simple Sip Phone is a phone app for your own office phone system (PBX), for iPhone and Android. It is
+built so that **the developer never receives your calls, contacts or account details**: there is no
+account with us, no analytics, no advertising and no tracking. The only service the developer runs is
+an optional push relay that passes incoming-call notifications from your PBX to Apple or Google. Who is
 calling is encrypted before it leaves your PBX, so the relay can't read it (see below).
 
-## What stays on your iPhone
+This policy covers both apps. Where they differ, it says so.
+
+## What stays on your phone
 
 The app stores these on your device only:
 
-- **Your SIP account settings:** extension number, PBX address and transport. Your **SIP password** is kept in the iPhone's Keychain.
+- **Your SIP account settings:** extension number, PBX address and transport. Your **SIP password** is
+  kept in the iPhone's Keychain, or on Android encrypted with a key kept in the phone's Android Keystore.
+  The Android app's data isn't included in Android's backups.
   If your administrator sends you a **setup link**, it holds these same details, password included. Tapping it
-  hands them straight to the app on your iPhone; the app doesn't send the link anywhere. Like any message with a
+  hands them straight to the app on your phone; the app doesn't send the link anywhere. Like any message with a
   password in it, delete it once you're set up.
 - **Your call history** (Recents): number, name, time, length and outcome of each call.
-- **The extension list** last downloaded from your PBX, so the Extensions tab opens quickly.
+- **The extension list** last downloaded from your PBX, so the Extensions tab opens quickly (iPhone app).
 - **Call recordings you play** in the Recordings tab, kept in the app's cache so they play again
-  at once. iOS may remove them when it needs space; signing out (Account → Unregister) deletes them.
+  at once (iPhone app). iOS may remove them when it needs space; signing out (Account → Unregister) deletes them.
+- **A log of what the app did recently** (Android app), including its messages with your PBX but not your
+  password. It's kept in memory only, until the app closes. It leaves the phone only if you share it
+  (Account → Share log), and then only to whoever you choose.
 
 Deleting the app removes all of this. You can also clear your call history in the app
 (Recents → Clear).
 
 ## What the app sends, and to whom
 
-The app only connects to the PBX you enter, plus Apple's services described below.
+The app only connects to the PBX you enter, plus the Apple or Google services described below.
 
 **To your PBX** (run by you or your organisation, not by us):
 
-- Your extension number and password, to sign in (SIP registration, and HTTPS sign-in to fetch
-  the extension list and the recordings of your calls).
+- Your extension number, and proof that you know its password, to sign in (SIP registration). The iPhone
+  app also signs in over HTTPS to fetch the extension list and the recordings of your calls.
 - Your calls: the audio, the numbers you call and the numbers that call you.
 - Requests for other extensions' status (busy, free and so on), and your Do Not Disturb setting
-  when you change it (the PBX keeps it and shows it to colleagues as busy).
-- Your iPhone's **push token**, so the PBX can wake the app for incoming calls.
+  when you change it (iPhone app; the PBX keeps it and shows it to colleagues as busy).
+- Your phone's **push token** (from Apple, or from Google's Firebase on Android), so the PBX can wake the
+  app for incoming calls.
+
+Calls and registration use UDP or TCP, as you choose in the app. Neither is encrypted, so use them on
+networks you trust, or over a VPN.
 
 Whoever runs the PBX may keep logs or recordings of calls under their own policies.
 Ask your PBX administrator about those. If the administrator allows it, the app's Recordings tab
@@ -44,17 +55,17 @@ downloads the PBX's recordings of the calls you made or answered, straight from 
 **Through the SipPhone push relay** (run by the developer; only if your PBX's push module sends
 through it, which is its default):
 
-- When someone calls you, your PBX sends the relay your iPhone's push token, whether it's a call
+- When someone calls you, your PBX sends the relay your phone's push token, whether it's a call
   or a cancelled call, and a call ID. The caller's number and name, your extension and the time
   are encrypted by your PBX with a key made from your extension's SIP password, which only your PBX
-  and your iPhone know. The relay and Cloudflare, which carries the connection to it, can't read them.
-- The relay passes the notification to Apple and keeps nothing. Its log has one line per
-  notification: the first 8 characters of the push token, call or cancel, Apple's answer and the
-  time it took. Cloudflare and the relay also see your PBX's internet address, which the relay uses
-  only to limit how many notifications one PBX can send.
+  and your phone know. The relay and Cloudflare, which carries the connection to it, can't read them.
+- The relay passes the notification to Apple (iPhone) or Google (Android) and keeps nothing. Its log has
+  one line per notification: Apple or Google, the first 8 characters of the push token, call or cancel,
+  their answer and the time it took. Cloudflare and the relay also see your PBX's internet address, which
+  the relay uses only to limit how many notifications one PBX can send.
 - The app shows a notification only if it decrypts with your SIP password. Others are ignored.
 
-**To Apple:**
+**To Apple** (iPhone app):
 
 - **Push notifications for incoming calls.** If your PBX has the SipPhone push module, it sends
   a notification through Apple Push Notification service when someone calls you, either through
@@ -72,21 +83,42 @@ through it, which is its default):
 - **Crash reports and TestFlight feedback**, only if you choose to share them with developers
   in your iPhone's settings or in TestFlight.
 
+**To Google** (Android app):
+
+- **Firebase Cloud Messaging**, Google's push service, included in the app. So that your PBX can wake the
+  app for calls, it gets a push token from Google when it starts. For that, the app's Firebase library
+  sends Google an installation ID it makes for this copy of the app, and Google Play services on your phone
+  does the rest. Calls to your extension then arrive as notifications through the relay above, with the
+  caller's details encrypted. Google handles this under
+  [Google's privacy policy](https://policies.google.com/privacy) and
+  [Firebase's privacy terms](https://firebase.google.com/support/privacy). The app uses no other Firebase
+  service: no Analytics, no Crashlytics.
+- **Android's call system.** Calls are added to Android's call system, so headsets, watches and cars can
+  answer and hang up, and a phone call can put yours on hold. The app doesn't ask Android to add them to
+  the Phone app's call history.
+- **Google Play.** If you installed the app from Google Play, Google handles that under its own policies.
+  If you allowed your phone to share usage and diagnostics with Google, Google Play may pass crash reports
+  for the app to the developer, without your name.
+
 The app contains no third-party analytics, advertising or tracking code. The calling engine
-(linphone-sdk) runs inside the app and connects only to your PBX.
+(linphone-sdk) runs inside the app and connects only to your PBX. The Android app's only other code
+that connects anywhere is Firebase Cloud Messaging, above.
 
 ## Permissions the app asks for
 
 | Permission | Why |
 |---|---|
 | Microphone | To talk on calls. Used only while a call is in progress. |
-| Notifications | To tell you about missed calls. |
+| Notifications | To tell you about missed calls. On Android, also to ring and show the call you're in. |
 | Local network | To reach a PBX or IP phone on your network. |
-| Siri | To place calls when you ask Siri ("call 203 with SipPhone"), also in CarPlay. |
+| Siri (iPhone) | To place calls when you ask Siri ("call 203 with SipPhone"), also in CarPlay. |
+| Nearby devices (Android) | To use Bluetooth headsets and car kits for calls. The app doesn't look for other devices. |
+| Full-screen notifications (Android) | To ring on the whole screen when the phone is locked. |
+| Make and manage its own calls (Android) | To add its calls to Android's call system. It gives no access to your other calls or the Phone app's call history. |
 
-The app's settings also contain a camera explanation, because the calling engine includes
+The iPhone app's settings also contain a camera explanation, because the calling engine includes
 video-call code that Apple's checks require it to declare. The app makes audio calls only and
-never asks for or uses the camera.
+never asks for or uses the camera, on either phone.
 
 ## This website
 
