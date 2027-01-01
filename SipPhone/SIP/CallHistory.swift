@@ -78,6 +78,10 @@ final class CallHistory: ObservableObject {
     /// Missed calls newer than this count towards the tab badge.
     @Published private(set) var missedSeenAt: Date
 
+    /// SIP Call-IDs of incoming calls declined on this phone. They're turned away as busy (486), like the
+    /// calls the app turns away by itself, but Recents shows them as declined rather than missed.
+    private var declinedHere = Set<String>()
+
     private static let maxRecords = 500
     private static let seenKey = "recents.missedSeenAt"
     private let fileURL: URL = {
@@ -111,8 +115,10 @@ final class CallHistory: ObservableObject {
         switch log.status {
         case .Success: outcome = .answered
         case .Declined, .DeclinedElsewhere:
-            // A caller we turned away automatically because we were busy counts as missed.
-            outcome = incoming ? (call.reason == .Busy ? .missed : .declined) : .failed
+            // A caller we turned away automatically because we were busy (a Focus, a second call) counts as
+            // missed; one declined on this phone, also sent as busy, as declined.
+            let here = declinedHere.remove(callId) != nil
+            outcome = incoming ? (call.reason == .Busy && !here ? .missed : .declined) : .failed
         case .AcceptedElsewhere: outcome = .answeredElsewhere
         case .Missed, .Aborted, .EarlyAborted: outcome = incoming ? .missed : .cancelled
         @unknown default: outcome = .failed
@@ -123,6 +129,11 @@ final class CallHistory: ObservableObject {
         add(CallRecord(callId: callId, number: number, name: address?.displayName ?? "",
                        direction: incoming ? .incoming : .outgoing, outcome: outcome,
                        date: start, duration: outcome == .answered ? log.duration : 0))
+    }
+
+    /// The user declined this incoming call on this phone (see `declinedHere`).
+    func markDeclinedHere(callId: String) {
+        if !callId.isEmpty { declinedHere.insert(callId) }
     }
 
     /// A pushed call whose SIP INVITE never arrived (the caller hung up while the phone woke up).

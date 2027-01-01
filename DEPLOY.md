@@ -40,6 +40,9 @@ Check this list when preparing each new version; remove an item once it's done.
 - 0.0.8: the repository is now `simple-sip-phone`. In the version's Description, change the source-code
   link at the end to `github.com/royhoshen2023/simple-sip-phone`, and in App Review Information the
   source link likewise (both texts are in `design/app-store/listing.md`).
+- 0.0.9 (the version after 0.0.8's build 58): put in What's New, e.g. "Declining a call now tells the caller
+  you're busy, and the PBX applies your busy forwarding, instead of showing them Forbidden." (The app declines
+  with 486 Busy Here instead of 603, which Asterisk passes on to the caller as 403 Forbidden.)
 
 ## Upload a build (every release)
 

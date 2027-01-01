@@ -11,6 +11,7 @@ import androidx.core.telecom.CallControlScope
 import androidx.core.telecom.CallsManager
 import com.royhoshen2023.sipphone.sip.AppLog
 import com.royhoshen2023.sipphone.sip.SipManager
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -27,7 +28,7 @@ import org.linphone.core.CallListenerStub
  * Android knows the app is in a call. linphone still plays the sound and picks the audio device; this
  * follows the calls' states, the same way Linphone's own Android app does.
  */
-class CallController(context: Context) {
+class CallController(private val context: Context) {
     private val callsManager = CallsManager(context)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
@@ -47,9 +48,15 @@ class CallController(context: Context) {
         }
     }
 
-    /** A call has started ringing or dialing. */
+    /**
+     * A call has started ringing or dialing: add it to Android's call system, then start the call service
+     * (Android's guide: add the call, then startForeground, which the call system allows from the background).
+     */
     fun add(call: Call, displayName: String) {
-        if (!isEnabled) return
+        if (!isEnabled) {
+            CallService.start(context)
+            return
+        }
         val attributes = CallAttributesCompat(
             displayName,
             Uri.parse(call.remoteAddress.asStringUriOnly()),
@@ -58,6 +65,7 @@ class CallController(context: Context) {
             CallAttributesCompat.SUPPORTS_SET_INACTIVE,
         )
         scope.launch {
+            var added = false
             try {
                 callsManager.addCall(
                     attributes,
@@ -66,12 +74,20 @@ class CallController(context: Context) {
                     { onMain { if (!SipManager.setOnHold(false, call)) error("the call can't be resumed now") } },
                     { onMain { if (!SipManager.setOnHold(true, call)) error("the call can't be held now") } },
                 ) {
+                    added = true
                     // linphone's objects belong to the main thread.
                     val control = this
-                    launch(Dispatchers.Main.immediate) { TelecomCall(call, control).start() }
+                    launch(Dispatchers.Main.immediate) {
+                        CallService.start(context)
+                        TelecomCall(call, control).start()
+                    }
                 }
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 AppLog.log("SipPhone: Android's call system didn't take the call: $e")
+                // The call still shows in the app and its notification; it's never declined for this.
+                if (!added) CallService.start(context)
             }
         }
     }

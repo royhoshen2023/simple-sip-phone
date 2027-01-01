@@ -5,7 +5,6 @@ import android.os.SystemClock
 import com.royhoshen2023.sipphone.BuildConfig
 import com.royhoshen2023.sipphone.telecom.CallController
 import com.royhoshen2023.sipphone.telecom.CallNotifications
-import com.royhoshen2023.sipphone.telecom.CallService
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -81,6 +80,8 @@ object SipManager {
     private val endedHere = mutableSetOf<String>()
     /** Call-IDs whose sound was already sent to a headset or Bluetooth device when they connected. */
     private val routedOnConnect = mutableSetOf<String>()
+    /** Call-IDs of calls turned away because another call was going on: never shown, their end changes nothing. */
+    private val turnedAway = mutableSetOf<String>()
 
     fun start(appContext: Context) {
         if (started) return
@@ -342,6 +343,8 @@ object SipManager {
 
     private fun Call.isLive() = state != Call.State.End && state != Call.State.Released && state != Call.State.Error
 
+    private fun Call.isRinging() = state == Call.State.IncomingReceived || state == Call.State.IncomingEarlyMedia
+
     private fun hasLiveCall() = core.calls.any { it.isLive() }
 
     private val Call.id: String get() = callLog.callId ?: ""
@@ -365,22 +368,36 @@ object SipManager {
     fun lastDialed(): String = context.getSharedPreferences("calls", Context.MODE_PRIVATE).getString("lastDialed", "") ?: ""
 
     fun answer() {
-        val call = core.calls.firstOrNull { it.state == Call.State.IncomingReceived || it.state == Call.State.IncomingEarlyMedia } ?: return
+        val call = core.calls.firstOrNull { it.isRinging() } ?: return
         AppLog.log("SipPhone: answering")
         call.accept()
     }
 
     /** Ends the call, or declines the ringing one. */
     fun hangUp() {
-        val call = core.calls.firstOrNull { it.state == Call.State.IncomingReceived || it.state == Call.State.IncomingEarlyMedia }
-            ?: currentCall ?: return
+        val call = core.calls.firstOrNull { it.isRinging() } ?: currentCall ?: return
+        end(call)
+    }
+
+    /**
+     * Hangs up, or turns a ringing call away as busy (486 Busy Here), as desk phones do: MikoPBX then
+     * treats it like a busy phone, with the extension's "on busy" forwarding (voicemail, a mobile) or a
+     * busy caller. A 603 Decline reaches the caller as 403 Forbidden, since Asterisk maps it to "call
+     * rejected" (see the iPhone app's CallKitManager.endSipCall).
+     */
+    private fun end(call: Call) {
         endedHere += call.id
-        call.terminate()
+        if (call.isRinging()) {
+            AppLog.log("SipPhone: declining the call as busy (486)")
+            if (call.decline(Reason.Busy) != 0) call.terminate()
+        } else {
+            call.terminate()
+        }
     }
 
     /** Asked by Android (a watch, a car or a Bluetooth headset): answer this call. False if it isn't ringing. */
     fun answerFromSystem(call: Call): Boolean {
-        if (call.state != Call.State.IncomingReceived && call.state != Call.State.IncomingEarlyMedia) return false
+        if (!call.isRinging()) return false
         AppLog.log("SipPhone: answering (asked by Android)")
         return call.accept() == 0
     }
@@ -388,8 +405,7 @@ object SipManager {
     /** Asked by Android (a watch, a car, a Bluetooth headset, or the call screen): end this call. */
     fun endFromSystem(call: Call) {
         if (!call.isLive()) return
-        endedHere += call.id
-        call.terminate()
+        end(call)
     }
 
     fun wasEndedHere(call: Call) = call.id in endedHere
@@ -497,9 +513,20 @@ object SipManager {
         val remote = address.displayName?.takeIf { it.isNotEmpty() } ?: address.username?.takeIf { it.isNotEmpty() }
             ?: address.asStringUriOnly() ?: "Unknown"
         AppLog.log("SipPhone: call state -> $state ($message) dir=${call.dir} reason=${call.reason} id=${call.id}")
+        if (call.id in turnedAway) {
+            if (state == Call.State.Released) turnedAway -= call.id
+            return
+        }
 
         when (state) {
             Call.State.IncomingReceived, Call.State.PushIncomingReceived -> {
+                if (core.calls.any { it.id != call.id && it.isLive() }) {
+                    // One call at a time, as on the iPhone: turn the new caller away without touching the current call.
+                    AppLog.log("SipPhone: second incoming call while busy, declining it as busy (486)")
+                    turnedAway += call.id
+                    call.decline(Reason.Busy)
+                    return
+                }
                 _state.update {
                     it.copy(
                         lastCallError = if (it.phase != CallPhase.INCOMING) null else it.lastCallError,
@@ -543,9 +570,12 @@ object SipManager {
         }
     }
 
-    /** A call to show: Android's call system, the call notification, and the service that keeps the app running for it. */
+    /**
+     * A call to show: Android's call system, then the call notification and the service that keeps the app
+     * running for it. CallController starts the service once the call system has the call: from the
+     * background, Android allows it only in that order.
+     */
     private fun callStarted(call: Call, remote: String) {
-        CallService.start(context)
         telecom.add(call, remote)
     }
 

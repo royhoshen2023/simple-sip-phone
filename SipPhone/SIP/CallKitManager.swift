@@ -126,10 +126,11 @@ final class CallKitManager: NSObject, CXProviderDelegate {
         }
 
         if let until = declineNextInviteUntil, until > Date() {
-            // The user already declined this call on the push screen.
-            appLog("SipPhone: INVITE for a call declined on the push screen, rejecting it (603)")
+            // The user already declined this call on the push screen: turn it away as busy (see endSipCall).
+            appLog("SipPhone: INVITE for a call declined on the push screen, declining it as busy (486)")
             declineNextInviteUntil = nil
-            try? call.decline(reason: .Declined)
+            CallHistory.shared.markDeclinedHere(callId: callId)
+            try? call.decline(reason: .Busy)
             return
         }
 
@@ -470,7 +471,11 @@ final class CallKitManager: NSObject, CXProviderDelegate {
         case .End, .Released, .Error:
             return
         case .IncomingReceived, .PushIncomingReceived, .IncomingEarlyMedia:
-            do { try call.decline(reason: .Declined) } catch { try? call.terminate() }
+            // Turned away as busy (486 Busy Here), as desk phones do: MikoPBX applies the extension's "on busy"
+            // forwarding (voicemail, a mobile) or the caller hears busy. A 603 Decline reaches the caller as
+            // 403 Forbidden, because Asterisk maps it to "call rejected". Recents still says Declined.
+            CallHistory.shared.markDeclinedHere(callId: call.callLog?.callId ?? "")
+            do { try call.decline(reason: .Busy) } catch { try? call.terminate() }
         default:
             do { try call.terminate() } catch {
                 appLog("SipPhone: terminating the call failed (\(error)), ending all calls")
@@ -508,7 +513,7 @@ final class CallKitManager: NSObject, CXProviderDelegate {
             return
         }
         appLog("SipPhone: CallKit gave up on Accept before the INVITE arrived, ending the call screen")
-        declineNextInviteUntil = Date().addingTimeInterval(Self.inviteWait)   // rejected (603) when it comes
+        declineNextInviteUntil = Date().addingTimeInterval(Self.inviteWait)   // turned away as busy when it comes
         if let c = pushCaller { CallHistory.shared.addMissedPush(number: c.number, name: c.name) }
         if let id = callUUID { provider.reportCall(with: id, endedAt: Date(), reason: .failed) }
         reset()
