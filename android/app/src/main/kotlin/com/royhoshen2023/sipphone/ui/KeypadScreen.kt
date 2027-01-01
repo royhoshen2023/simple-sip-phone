@@ -49,8 +49,8 @@ import com.royhoshen2023.sipphone.sip.SipState
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun KeypadScreen(state: SipState, modifier: Modifier = Modifier) {
-    var number by rememberSaveable { mutableStateOf("") }
+fun KeypadScreen(state: SipState, modifier: Modifier = Modifier, initialNumber: String = "") {
+    var number by rememberSaveable { mutableStateOf(initialNumber) }
     // A number to call from elsewhere (Call back when the account wasn't registered in time).
     val requested by AppNavigation.keypadNumber.collectAsStateWithLifecycle()
     LaunchedEffect(requested) {

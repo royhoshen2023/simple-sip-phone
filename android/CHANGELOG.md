@@ -7,9 +7,9 @@ what testers and Play's "What's new" see, so it's written for them.
 
 The first Android version of Simple Sip Phone, for testing.
 
-- Sign in to your MikoPBX extension by hand or with a setup link from the Simple Sip Phone module.
+- Sign in to your extension by hand or with a setup link from the MikoPBX module.
 - Make and answer calls, with mute, speaker or Bluetooth, hold and keypad tones.
-- Calls ring even when the app is closed, with the module 1.13 or later.
+- Calls ring even when the app is closed (module 1.13 or later).
 - Bluetooth headsets, watches and cars can answer and hang up.
 - Recents, and a notification for each missed call with Call back.
 - Help in the Account tab for phones that stop closed apps from starting.

@@ -1,0 +1,29 @@
+*{box-sizing:border-box;margin:0;padding:0}
+body{width:var(--W);height:var(--H);overflow:hidden;font-family:"Inter","Roboto",Arial,sans-serif;-webkit-font-smoothing:antialiased}
+.canvas{position:relative;width:var(--W);height:var(--H);background:linear-gradient(160deg,#1BB5C9 0%,#2442B8 100%);overflow:hidden}
+.canvas:before{content:"";position:absolute;inset:0;background:radial-gradient(circle at 25% 10%,rgba(255,255,255,.25),transparent 55%)}
+
+/* Phone screenshots: 360 x 640, shot at 3x = 1080 x 1920. */
+.cap{position:absolute;top:34px;left:0;right:0;text-align:center;color:#fff;font-weight:800;font-size:25px;line-height:1.15;letter-spacing:-.4px;text-shadow:0 2px 10px rgba(0,0,0,.18)}
+.phone{position:absolute;left:50%;top:124px;height:496px;aspect-ratio:228.3/496;transform:translateX(-50%);background:#0b0b0d;border-radius:30px;padding:7px;box-shadow:0 20px 44px rgba(4,20,70,.45),inset 0 0 0 1.5px #3a3a3e}
+.screen{width:100%;height:100%;border-radius:23px;overflow:hidden;background:#111318;display:flex;flex-direction:column}
+.screen img{display:block;width:100%;height:auto}
+/* The screen is 393 x 852 dp under a 32 dp status bar: the phone's shape follows. */
+.status{flex:none;aspect-ratio:393/32;display:flex;align-items:center;justify-content:space-between;padding:0 7%;color:#fff;font-size:8.5px;font-weight:600;position:relative}
+.cam{position:absolute;left:50%;top:50%;width:9px;height:9px;border-radius:50%;background:#000;transform:translate(-50%,-50%);box-shadow:0 0 0 1px #1d1d22}
+.sicons{display:flex;gap:4px;align-items:center}
+
+/* Feature graphic: 341.3 x 166.7, zoomed 3x to 1024 x 500. */
+.feature .ficon{position:absolute;left:24px;top:50%;width:46px;height:46px;transform:translateY(-50%);border-radius:11px;overflow:hidden;box-shadow:0 8px 20px rgba(4,20,70,.35)}
+.feature .ficon svg{width:46px;height:46px;display:block}
+.feature .ftext{position:absolute;left:82px;top:50%;transform:translateY(-50%);width:148px;color:#fff}
+.fname{font-weight:800;font-size:16.5px;letter-spacing:-.3px;line-height:1.1;text-shadow:0 2px 8px rgba(0,0,0,.15)}
+.ftag{font-size:7.6px;line-height:1.35;margin-top:6px;opacity:.95}
+.fphone{position:absolute;right:26px;top:24px;width:78px;aspect-ratio:82/177;background:#0b0b0d;border-radius:12px;padding:3px;box-shadow:0 12px 26px rgba(4,20,70,.45),inset 0 0 0 1px #3a3a3e}
+.fphone .screen{border-radius:9px}
+.fphone .status{font-size:3.4px;padding:0 7%}
+.fphone .cam{width:3.5px;height:3.5px}
+.fphone svg{transform:scale(.4)}
+
+/* The 512 x 512 icon, full square: Play rounds it. */
+.iconpage svg{display:block;width:512px;height:512px}

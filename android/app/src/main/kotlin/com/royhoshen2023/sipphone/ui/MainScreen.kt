@@ -7,6 +7,7 @@ import android.content.pm.PackageManager
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountCircle
@@ -76,13 +77,30 @@ fun MainScreen() {
         CallScreen(state)
         return
     }
+    MainTabs(tab, unseenMissed, onTab = { tab = it }) { padding ->
+        when (tab) {
+            AppTab.KEYPAD -> KeypadScreen(state, Modifier.padding(padding))
+            AppTab.RECENTS -> RecentsScreen(
+                records, canCall = state.isRegistered,
+                onCall = SipManager::dial, onDelete = CallHistory::delete, onClear = CallHistory::clear,
+                modifier = Modifier.padding(padding),
+            )
+            AppTab.ACCOUNT -> AccountScreen(state, settings, Modifier.padding(padding))
+        }
+    }
+    setup?.let { SetupSheet(it, settings) { tab = AppTab.ACCOUNT } }
+}
+
+/** The tab bar, with the number of unseen missed calls on Recents, around the tab's screen. */
+@Composable
+internal fun MainTabs(tab: AppTab, unseenMissed: Int, onTab: (AppTab) -> Unit, content: @Composable (PaddingValues) -> Unit) {
     Scaffold(
         bottomBar = {
             NavigationBar {
                 AppTab.entries.forEach {
                     NavigationBarItem(
                         selected = tab == it,
-                        onClick = { tab = it },
+                        onClick = { onTab(it) },
                         icon = {
                             if (it == AppTab.RECENTS && unseenMissed > 0) {
                                 BadgedBox(badge = { Badge { Text("$unseenMissed") } }) {
@@ -97,18 +115,8 @@ fun MainScreen() {
                 }
             }
         },
-    ) { padding ->
-        when (tab) {
-            AppTab.KEYPAD -> KeypadScreen(state, Modifier.padding(padding))
-            AppTab.RECENTS -> RecentsScreen(
-                records, canCall = state.isRegistered,
-                onCall = SipManager::dial, onDelete = CallHistory::delete, onClear = CallHistory::clear,
-                modifier = Modifier.padding(padding),
-            )
-            AppTab.ACCOUNT -> AccountScreen(state, settings, Modifier.padding(padding))
-        }
-    }
-    setup?.let { SetupSheet(it, settings) { tab = AppTab.ACCOUNT } }
+        content = content,
+    )
 }
 
 /**
