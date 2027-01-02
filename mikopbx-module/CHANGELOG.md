@@ -3,6 +3,14 @@
 Download a version from the [Releases page](https://github.com/royhoshen2023/simple-sip-phone/releases/latest).
 Install it in MikoPBX under **Modules → Install from file**, then enable it. An update keeps its settings.
 
+## 1.14.1
+
+- **Register again after the relay lost this PBX's account.** When the relay no longer knows the PBX's
+  key (its account was deleted, or the relay lost its accounts), the module's page says so and offers
+  **Register this PBX**, but it answered "This PBX is already registered with this relay". Now Register
+  checks with the relay and replaces the dead key with the new account's. A key the relay still knows
+  still blocks it, and if the relay can't be reached, the key is kept.
+
 ## 1.14.0
 
 - **Push relay account.** A new **Push relay account** section on the module's page registers this PBX

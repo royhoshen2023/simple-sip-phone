@@ -214,7 +214,9 @@ MikoPBX's system log (**System → System logs**, file `messages`) has lines tag
 - `Push relay refused push … TooManyRequests`: the relay's limit per phone or per PBX was hit.
 - `Push relay refused push … KeyRequired`, `BadKey`, `EmailNotConfirmed`, `PlanLimit` or `Suspended`: the
   relay's account rules; the line ends with what to do, and **Push relay account** on the module's page
-  shows the account. `Push relay: …` lines are the relay's notes about the account (at most every 6 hours).
+  shows the account. `BadKey` means the relay doesn't know the key (its account was deleted, or the
+  relay lost it): choose **Register this PBX** again (1.14.1 and later), or **Use a key** from the
+  relay's operator. `Push relay: …` lines are the relay's notes about the account (at most every 6 hours).
   `diagnose.php` shows it as **Relay account**.
 - `… has no SIP password to encrypt the push with`: the extension has no SIP password set.
 - `APNs refused push … BadDeviceToken` (or `Push relay refused push … BadDeviceToken`): the build type
