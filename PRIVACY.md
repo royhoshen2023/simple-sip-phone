@@ -85,7 +85,8 @@ keeps:
   token no longer works (the app was removed, for example).
 
 The administrator can delete the account at any time, with **Remove registration** on the module's page;
-everything above goes with it. An account that sends no notification for a year is deleted, unless its plan
+everything above goes with it, except that the relay's nightly backup copies, kept to recover from a
+failure, still hold it for up to 14 days. An account that sends no notification for a year is deleted, unless its plan
 runs past that. Unused confirmation links are deleted after 30 days. The relay's operator manages the
 accounts in an admin panel that only the operator can sign in to. Notifications from PBXs that
 haven't registered are counted too, per day, with no account and nothing about the PBX.

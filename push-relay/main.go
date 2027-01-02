@@ -295,6 +295,9 @@ func main() {
 				if err := rl.store.tidy(time.Now()); err != nil {
 					logger.Printf("accounts: tidying up failed: %v", err)
 				}
+				if err := tidyFiles(cfg.accounts.dataDir, time.Now()); err != nil {
+					logger.Printf("accounts: tidying up the data folder failed: %v", err)
+				}
 				rl.remindAccessEnding()
 			}
 		}

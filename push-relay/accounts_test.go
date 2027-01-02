@@ -736,14 +736,14 @@ func TestAdminCommands(t *testing.T) {
 	run := func(args ...string) string {
 		t.Helper()
 		var out bytes.Buffer
-		if err := admin(h.store, dir, true, args, &out, h.clock.now()); err != nil {
+		if err := admin(h.store, dir, true, args, nil, &out, h.clock.now()); err != nil {
 			t.Fatalf("admin %v: %v", args, err)
 		}
 		return out.String()
 	}
 	fails := func(args ...string) {
 		t.Helper()
-		if err := admin(h.store, dir, true, args, io.Discard, h.clock.now()); err == nil {
+		if err := admin(h.store, dir, true, args, nil, io.Discard, h.clock.now()); err == nil {
 			t.Errorf("admin %v should fail", args)
 		}
 	}
@@ -784,7 +784,7 @@ func TestAdminCommands(t *testing.T) {
 	fails("create", "x@example.com", "huge")
 
 	var backup bytes.Buffer
-	if err := admin(h.store, dir, true, []string{"backup"}, &backup, h.clock.now()); err != nil {
+	if err := admin(h.store, dir, true, []string{"backup"}, nil, &backup, h.clock.now()); err != nil {
 		t.Fatal(err)
 	}
 	if !bytes.HasPrefix(backup.Bytes(), []byte("SQLite format 3\x00")) {

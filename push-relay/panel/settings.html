@@ -56,7 +56,7 @@
   <div class="fields">
     <form class="field" method="post" action="/backup">{{template "csrf" $.CSRF}}
       <span class="label">Database</span>
-      <span class="value note">A consistent copy: accounts, key and phone hashes, settings and push counts.</span>
+      <span class="value note">A consistent copy: accounts, key and phone hashes, settings and push counts. For nightly copies and restoring one, see Backups in the relay's README.</span>
       <button type="submit">Download backup</button>
     </form>
   </div>

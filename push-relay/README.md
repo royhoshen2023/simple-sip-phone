@@ -189,6 +189,8 @@ wrong name, docker answers `No such container` and the command changes nothing.
 | `create <email> [plan] [label]` | Make an account by hand, confirmed, and print its key, e.g. for a PBX you manage |
 | `delete <id>` | Delete it, with its key, phones and push counts |
 | `backup` | Write a consistent copy of the database to standard output |
+| `check` | Test a backup that comes on standard input (`docker exec -i`), and say what's in it |
+| `restore` | Check a backup, then replace the database's contents with it (see [Backups](#backups)) |
 
 On a Synology, Docker needs root. Without it, the command fails with `permission denied while trying
 to connect to the Docker daemon socket at unix:///var/run/docker.sock`. Over SSH, put `sudo` in front:
@@ -205,18 +207,78 @@ project folder:
 
 ### Backups
 
-The database is the relay's only state. Back it up daily, e.g. with a scheduled Task Scheduler task,
-user `root` (make the `backup` folder first):
+The database is the relay's only state: without it, every registered PBX's key stops working. Keep a
+copy every night, in a folder outside the relay's project folder, so that replacing or deleting the
+project's files can't take the copies with them.
 
-```bash
-/usr/local/bin/docker exec sippush-relay-1 /relay admin backup > /volume1/docker/SipPush/backup/relay-$(date +%F).db
+**Every night, on a Synology:** Control Panel → Task Scheduler → Create → Scheduled Task →
+User-defined script.
+- **General:** a name such as "SipPhone relay backup", and user `root`.
+- **Schedule:** daily, at a quiet time such as 03:17.
+- **Task Settings:** tick **Send run details by email** and **Send run details only when the script
+  terminates abnormally**, so a night that fails emails you. This needs Control Panel → Notification →
+  Email to be set up. Paste this script into **Run command**, with your relay's container name
+  (`sudo docker ps` shows it) and the folder for the copies:
+
+```sh
+# SipPhone relay: a copy of its database every night, each kept for 14 days.
+container=sippush-relay-1          # the relay's container (docker ps shows it)
+dir=/volume1/docker/relay-backups  # where the copies go: not inside the relay's project folder
+keep=14                            # days to keep each copy
+
+PATH=/usr/local/bin:/usr/bin:/bin:$PATH  # scheduled tasks may not find docker otherwise
+umask 077                                # the copies hold email addresses and key hashes
+mkdir -p "$dir" || exit 1
+file="$dir/relay-$(date +%Y-%m-%d).db"
+if docker exec "$container" /relay admin backup > "$file.part" &&
+  [ "$(head -c 15 "$file.part")" = "SQLite format 3" ]; then
+  mv -f "$file.part" "$file"
+else
+  rm -f "$file.part"
+  echo "No backup: is the container $container running? (docker ps)" >&2
+  exit 1
+fi
+find "$dir" -name 'relay-*.db' -type f -mmin +$((keep * 1440 - 60)) -exec rm -f {} \;
+echo "Saved $file, $(wc -c < "$file") bytes"
 ```
 
-and include that folder in Hyper Backup. The admin panel's **Settings → Download backup** gives the
-same copy. To restore, stop the project, copy a backup over
-`relay.db` in the volume (`docker volume inspect sippush_relay-data` shows where it is: the project's name, then
-`_relay-data`), delete
-`relay.db-wal` and `relay.db-shm` next to it, and start the project again.
+Then select the task, choose **Run**, and check that the folder has today's copy. To keep copies off the
+NAS too, include the folder in Hyper Backup. The admin panel's **Settings → Download backup** gives the
+same copy at any time.
+
+**Test a copy** now and then, say once a month. `check` says what's in it and changes nothing. The
+copies belong to `root`, so the whole command runs with `sudo sh -c`; `-i` passes the file to the
+relay:
+
+```bash
+sudo sh -c 'docker exec -i sippush-relay-1 /relay admin check < /volume1/docker/relay-backups/relay-2027-01-02.db'
+```
+
+**Restore a copy** with `restore`, the same way:
+
+```bash
+sudo sh -c 'docker exec -i sippush-relay-1 /relay admin restore < /volume1/docker/relay-backups/relay-2027-01-02.db'
+```
+
+- **First it checks the copy.** It refuses a copy that's damaged, isn't a relay database, or comes from
+  a newer relay, and changes nothing. A copy from an older relay is brought up to date.
+- **Then it replaces everything at once:** every account, key, phone, saved setting and push count,
+  with the copy's. It keeps the database as it was in `before-restore.db` in the data folder, for 14
+  days.
+- **The relay keeps running.** Restart it afterwards, so it uses the copy's saved settings too: in
+  Container Manager, open the project and choose Action → Restart, or run
+  `sudo docker restart sippush-relay-1`.
+- **PBXs registered after the copy was made** aren't in it: they register again on the module's page
+  (module 1.14.1 or later), or you make their accounts in the admin panel.
+
+To undo a restore, restore `before-restore.db`:
+
+```bash
+sudo docker cp sippush-relay-1:/data/before-restore.db /tmp/before-restore.db
+```
+```bash
+sudo sh -c 'docker exec -i sippush-relay-1 /relay admin restore < /tmp/before-restore.db'
+```
 
 The relay deletes on its own: phones not seen for 90 days, push counts after 90 days, confirmation links
 after 30 days, and accounts with no push for a year (unless their access date is still to come).

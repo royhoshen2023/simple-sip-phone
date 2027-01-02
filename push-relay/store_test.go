@@ -1,9 +1,13 @@
 package main
 
 import (
+	"bytes"
 	"database/sql"
 	"errors"
+	"fmt"
+	"io"
 	"net/http"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -175,28 +179,28 @@ func TestAdminUntil(t *testing.T) {
 	h.register("a@example.com")
 	h.store.setPlan(1, "unlimited")
 	var out strings.Builder
-	if err := admin(h.store, t.TempDir(), true, []string{"until", "1", "2027-03-31"}, &out, h.clock.now()); err != nil {
+	if err := admin(h.store, t.TempDir(), true, []string{"until", "1", "2027-03-31"}, nil, &out, h.clock.now()); err != nil {
 		t.Fatal(err)
 	}
 	if !strings.Contains(out.String(), "from 2027-04-01 it has the plan free") {
 		t.Errorf("until: %s", out.String())
 	}
 	out.Reset()
-	admin(h.store, t.TempDir(), true, []string{"list"}, &out, h.clock.now())
+	admin(h.store, t.TempDir(), true, []string{"list"}, nil, &out, h.clock.now())
 	if !strings.Contains(out.String(), "UNTIL") || !strings.Contains(out.String(), "2027-03-31") {
 		t.Errorf("list: %s", out.String())
 	}
 	out.Reset()
-	admin(h.store, t.TempDir(), true, []string{"show", "1"}, &out, time.Date(2027, 4, 2, 0, 0, 0, 0, time.UTC))
+	admin(h.store, t.TempDir(), true, []string{"show", "1"}, nil, &out, time.Date(2027, 4, 2, 0, 0, 0, 0, time.UTC))
 	if !strings.Contains(out.String(), "the unlimited plan ended then, and the free plan applies") || !strings.Contains(out.String(), "plan       free") {
 		t.Errorf("show after the date: %s", out.String())
 	}
 	for _, bad := range [][]string{{"until", "1", "31/03/2027"}, {"until", "9", "none"}} {
-		if err := admin(h.store, t.TempDir(), true, bad, &out, h.clock.now()); err == nil {
+		if err := admin(h.store, t.TempDir(), true, bad, nil, &out, h.clock.now()); err == nil {
 			t.Errorf("%v should fail", bad)
 		}
 	}
-	if err := admin(h.store, t.TempDir(), true, []string{"until", "1", "none"}, &out, h.clock.now()); err != nil {
+	if err := admin(h.store, t.TempDir(), true, []string{"until", "1", "none"}, nil, &out, h.clock.now()); err != nil {
 		t.Fatal(err)
 	}
 	if a, _ := h.store.accountByID(1, h.clock.now()); !a.accessUntil.IsZero() {
@@ -348,5 +352,273 @@ func TestPushCounts(t *testing.T) {
 	h.store.deleteAccount(1)
 	if days, _ := h.store.pushDays(1, 7, h.clock.now()); sumTotal(days) != 0 {
 		t.Error("counts stayed after deleting the account")
+	}
+}
+
+// restoreFixture is a relay database with one account (a key, a phone, a push count) and saved
+// settings, and its backup, as "relay admin backup" writes it.
+func restoreFixture(t *testing.T, now time.Time) (backup []byte, key string) {
+	t.Helper()
+	dir := t.TempDir()
+	src, err := openStore(dir, testPlans)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer src.close()
+	id, key, _, err := src.createAccountOnPlan("a@example.com", "Example Office", "unlimited", now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	src.setConfirmed(id, now)
+	a, err := src.accountByKey(key, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := src.admit(a, token(1), "apns", now); err != nil {
+		t.Fatal(err)
+	}
+	if err := src.savePlans([]plan{{"free", 5}, {"office", 20}, {"unlimited", 0}}); err != nil {
+		t.Fatal(err)
+	}
+	if err := src.saveKeylessUntil(date("2027-06-30"), false); err != nil {
+		t.Fatal(err)
+	}
+	src.countPush(id, delivered, now)
+	var out bytes.Buffer
+	if err := admin(src, dir, true, []string{"backup"}, nil, &out, now); err != nil {
+		t.Fatal(err)
+	}
+	return out.Bytes(), key
+}
+
+// leftovers lists what a check or restore left in the data folder besides the database itself.
+func leftovers(t *testing.T, dir string) []string {
+	t.Helper()
+	entries, _ := os.ReadDir(dir)
+	var names []string
+	for _, e := range entries {
+		if !strings.HasPrefix(e.Name(), "relay.db") {
+			names = append(names, e.Name())
+		}
+	}
+	return names
+}
+
+func TestRestore(t *testing.T) {
+	now := time.Date(2027, 1, 10, 12, 0, 0, 0, time.UTC)
+	backup, keyA := restoreFixture(t, now)
+
+	dir := t.TempDir()
+	live, err := openStore(dir, testPlans)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, keyB, _, _ := live.createAccount("b@example.com", "Other PBX", now)
+	live.createAccount("c@example.com", "", now)
+
+	// check says what's in it and changes nothing.
+	var out bytes.Buffer
+	if err := admin(live, dir, true, []string{"check"}, bytes.NewReader(backup), &out, now); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(out.String(), "1 account(s), 1 confirmed; 1 phone(s); last push 2027-01-10; 2 saved setting(s); push counts to 2027-01-10") {
+		t.Errorf("check: %s", out.String())
+	}
+	if _, err := live.accountByKey(keyB, now); err != nil {
+		t.Errorf("check changed the database: %v", err)
+	}
+	if left := leftovers(t, dir); len(left) != 0 {
+		t.Errorf("check left %v", left)
+	}
+
+	out.Reset()
+	if err := admin(live, dir, true, []string{"restore"}, bytes.NewReader(backup), &out, now); err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"Replacing:  2 account(s)", "Restored.", "Restart the relay now"} {
+		if !strings.Contains(out.String(), want) {
+			t.Errorf("restore says no %q: %s", want, out.String())
+		}
+	}
+	a, err := live.accountByKey(keyA, now)
+	if err != nil || a.email != "a@example.com" || a.plan != "unlimited" || a.label != "Example Office" || a.confirmed.IsZero() {
+		t.Fatalf("the backup's account: %+v %v", a, err)
+	}
+	if _, err := live.accountByKey(keyB, now); !errors.Is(err, errNoAccount) {
+		t.Errorf("the replaced account's key still works: %v", err)
+	}
+	if d, _ := live.summary(); d.accounts != 1 || d.phones != 1 || d.settings != 2 || !d.countsTo.Equal(date("2027-01-10")) {
+		t.Errorf("after the restore: %s", d)
+	}
+	var problems int
+	live.db.QueryRow(`SELECT count(*) FROM pragma_foreign_key_check`).Scan(&problems)
+	if problems != 0 {
+		t.Errorf("%d foreign key problems", problems)
+	}
+	// The saved settings apply once the relay starts again.
+	live.close()
+	live, err = openStore(dir, testPlans)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer live.close()
+	if _, ok := live.plan("office"); !ok {
+		t.Error("the backup's saved plans")
+	}
+	if until, ok := live.savedKeylessUntil(); !ok || !until.Equal(date("2027-06-30")) {
+		t.Errorf("the backup's keyless date: %v %v", until, ok)
+	}
+	// What was there before is kept in before-restore.db, and nothing else is left.
+	if left := leftovers(t, dir); len(left) != 1 || left[0] != beforeRestore {
+		t.Errorf("left in the data folder: %v", left)
+	}
+	data, _ := os.ReadFile(filepath.Join(dir, beforeRestore))
+	prev := t.TempDir()
+	os.WriteFile(filepath.Join(prev, "relay.db"), data, 0o600)
+	before, err := openStore(prev, testPlans)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer before.close()
+	if d, _ := before.summary(); d.accounts != 2 {
+		t.Errorf("before-restore.db: %s", d)
+	}
+	if _, err := before.accountByKey(keyB, now); err != nil {
+		t.Errorf("before-restore.db hasn't the replaced account: %v", err)
+	}
+}
+
+// A backup made before access dates (user_version 0) is brought up to date on the way in.
+func TestRestoreAnEarlierBackup(t *testing.T) {
+	old := filepath.Join(t.TempDir(), "old.db")
+	db, err := sql.Open("sqlite", "file:"+old)
+	if err != nil {
+		t.Fatal(err)
+	}
+	db.Exec(schema)
+	db.Exec(`INSERT INTO accounts (email, label, plan, created, confirmed) VALUES ('old@example.com', 'Old PBX', 'unlimited', 1798000000, 1798000000)`)
+	db.Close()
+	data, _ := os.ReadFile(old)
+
+	dir := t.TempDir()
+	live, err := openStore(dir, testPlans)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer live.close()
+	now := time.Date(2027, 1, 10, 0, 0, 0, 0, time.UTC)
+	live.createAccount("b@example.com", "", now)
+	if err := admin(live, dir, true, []string{"restore"}, bytes.NewReader(data), io.Discard, now); err != nil {
+		t.Fatal(err)
+	}
+	a, err := live.accountByID(1, now)
+	if err != nil || a.email != "old@example.com" || a.plan != "unlimited" || !a.accessUntil.IsZero() {
+		t.Errorf("the old account: %+v %v", a, err)
+	}
+	var version int
+	live.db.QueryRow(`PRAGMA user_version`).Scan(&version)
+	if version != len(migrations) {
+		t.Errorf("user_version %d", version)
+	}
+}
+
+// A file that isn't a whole relay backup is refused, and the database stays as it was.
+func TestRestoreRefusesWhatIsntABackup(t *testing.T) {
+	now := time.Date(2027, 1, 10, 12, 0, 0, 0, time.UTC)
+	backup, _ := restoreFixture(t, now)
+	sqliteFile := func(t *testing.T, setup string) []byte {
+		p := filepath.Join(t.TempDir(), "x.db")
+		db, _ := sql.Open("sqlite", "file:"+p)
+		if _, err := db.Exec(setup); err != nil {
+			t.Fatal(err)
+		}
+		db.Close()
+		data, _ := os.ReadFile(p)
+		return data
+	}
+	newer := func(t *testing.T) []byte {
+		p := filepath.Join(t.TempDir(), "relay.db")
+		os.WriteFile(p, backup, 0o600)
+		db, _ := sql.Open("sqlite", "file:"+p)
+		db.Exec(fmt.Sprintf(`PRAGMA user_version = %d`, len(migrations)+1))
+		db.Close()
+		data, _ := os.ReadFile(p)
+		return data
+	}
+	for name, c := range map[string]struct {
+		data func(t *testing.T) []byte
+		want string
+	}{
+		"empty":       {func(*testing.T) []byte { return nil }, "no backup came on standard input"},
+		"text":        {func(*testing.T) []byte { return []byte("not a database\n") }, "isn't a SQLite database"},
+		"another db":  {func(t *testing.T) []byte { return sqliteFile(t, `CREATE TABLE x (y)`) }, "no accounts table"},
+		"newer":       {newer, "from a newer relay"},
+		"truncated":   {func(*testing.T) []byte { return backup[:len(backup)/2] }, "damaged"},
+		"header only": {func(*testing.T) []byte { return backup[:100] }, "damaged"},
+	} {
+		for _, cmd := range []string{"check", "restore"} {
+			t.Run(name+"/"+cmd, func(t *testing.T) {
+				dir := t.TempDir()
+				live, err := openStore(dir, testPlans)
+				if err != nil {
+					t.Fatal(err)
+				}
+				defer live.close()
+				_, key, _, _ := live.createAccount("b@example.com", "", now)
+				err = admin(live, dir, true, []string{cmd}, bytes.NewReader(c.data(t)), io.Discard, now)
+				if err == nil || !strings.Contains(err.Error(), c.want) {
+					t.Errorf("error %v, want %q", err, c.want)
+				}
+				if _, err := live.accountByKey(key, now); err != nil {
+					t.Errorf("the database changed: %v", err)
+				}
+				if left := leftovers(t, dir); len(left) != 0 {
+					t.Errorf("left %v", left)
+				}
+			})
+		}
+	}
+}
+
+func TestTidyFiles(t *testing.T) {
+	now := time.Date(2027, 1, 20, 12, 0, 0, 0, time.UTC)
+	for name, c := range map[string]struct {
+		age  time.Duration
+		dir  bool
+		gone bool
+	}{
+		beforeRestore:    {15 * 24 * time.Hour, false, true},
+		"backup-1.db":    {2 * time.Hour, false, true},
+		"backup-2.db":    {10 * time.Minute, false, false},
+		"restore-3":      {2 * time.Hour, true, true},
+		"restore-4":      {10 * time.Minute, true, false},
+		"relay.db":       {400 * 24 * time.Hour, false, false},
+		"relay.db-wal":   {400 * 24 * time.Hour, false, false},
+		"something-else": {400 * 24 * time.Hour, false, false},
+	} {
+		dir := t.TempDir()
+		p := filepath.Join(dir, name)
+		if c.dir {
+			os.Mkdir(p, 0o700)
+			os.WriteFile(filepath.Join(p, "relay.db"), []byte("x"), 0o600)
+		} else {
+			os.WriteFile(p, []byte("x"), 0o600)
+		}
+		os.Chtimes(p, now.Add(-c.age), now.Add(-c.age))
+		if err := tidyFiles(dir, now); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := os.Stat(p); (err != nil) != c.gone {
+			t.Errorf("%s, %v old: gone %v, want %v", name, c.age, err != nil, c.gone)
+		}
+	}
+	// A copy from before a restore stays for 14 days.
+	dir := t.TempDir()
+	p := filepath.Join(dir, beforeRestore)
+	os.WriteFile(p, []byte("x"), 0o600)
+	os.Chtimes(p, now.Add(-13*24*time.Hour), now.Add(-13*24*time.Hour))
+	tidyFiles(dir, now)
+	if _, err := os.Stat(p); err != nil {
+		t.Error("before-restore.db went before 14 days")
 	}
 }

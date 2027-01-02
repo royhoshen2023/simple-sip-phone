@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"crypto/rand"
 	"crypto/sha256"
 	"database/sql"
@@ -715,6 +716,163 @@ func (s *store) setNote(id int64, note string) error {
 func (s *store) backup(path string) error {
 	_, err := s.db.Exec(`VACUUM INTO ?`, path)
 	return err
+}
+
+// checkBackupFile says whether the file at path is a whole relay database this relay can use, before
+// anything opens it with the schema (which would add the tables a wrong file lacks).
+func checkBackupFile(path string) error {
+	f, err := os.Open(path)
+	if err != nil {
+		return err
+	}
+	head := make([]byte, 16)
+	_, err = f.Read(head)
+	f.Close()
+	if err != nil || string(head) != "SQLite format 3\x00" {
+		return errors.New("this isn't a relay backup: it isn't a SQLite database (make one with relay admin backup)")
+	}
+	db, err := sql.Open("sqlite", "file:"+(&url.URL{Path: path}).EscapedPath())
+	if err != nil {
+		return err
+	}
+	defer db.Close()
+	damaged := func(err error) error { return fmt.Errorf("the backup is damaged (%v): use another one", err) }
+	var tables int
+	if err := db.QueryRow(`SELECT count(*) FROM sqlite_master WHERE type = 'table' AND name = 'accounts'`).Scan(&tables); err != nil {
+		return damaged(err)
+	}
+	if tables == 0 {
+		return errors.New("this isn't a relay backup: it has no accounts table")
+	}
+	var version int
+	if err := db.QueryRow(`PRAGMA user_version`).Scan(&version); err != nil {
+		return damaged(err)
+	}
+	if version > len(migrations) {
+		return fmt.Errorf("the backup is from a newer relay (database version %d, this relay's is %d): update the relay first", version, len(migrations))
+	}
+	var result string
+	if err := db.QueryRow(`PRAGMA integrity_check`).Scan(&result); err != nil {
+		return damaged(err)
+	}
+	if result != "ok" {
+		return damaged(errors.New(result))
+	}
+	return nil
+}
+
+// dbSummary is what "admin check" and "admin restore" say about a database.
+type dbSummary struct {
+	accounts, confirmed, phones, settings int
+	lastPush                              time.Time // zero: none
+	countsTo                              time.Time // the last day with push counts; zero: none
+}
+
+func (d dbSummary) String() string {
+	s := fmt.Sprintf("%d account(s), %d confirmed; %d phone(s); last push %s; %d saved setting(s)",
+		d.accounts, d.confirmed, d.phones, day(d.lastPush), d.settings)
+	if !d.countsTo.IsZero() {
+		s += "; push counts to " + day(d.countsTo)
+	}
+	return s
+}
+
+func (s *store) summary() (dbSummary, error) {
+	var d dbSummary
+	var last, counts sql.NullInt64
+	if err := s.db.QueryRow(`SELECT count(*), count(confirmed), max(last_used) FROM accounts`).Scan(&d.accounts, &d.confirmed, &last); err != nil {
+		return d, err
+	}
+	if err := s.db.QueryRow(`SELECT count(*) FROM phones`).Scan(&d.phones); err != nil {
+		return d, err
+	}
+	if err := s.db.QueryRow(`SELECT count(*) FROM settings`).Scan(&d.settings); err != nil {
+		return d, err
+	}
+	if err := s.db.QueryRow(`SELECT max(day) FROM push_counts`).Scan(&counts); err != nil {
+		return d, err
+	}
+	if last.Valid {
+		d.lastPush = time.Unix(last.Int64, 0).UTC()
+	}
+	if counts.Valid {
+		d.countsTo = time.Unix(counts.Int64*86400, 0).UTC()
+	}
+	return d, nil
+}
+
+// restoreFrom replaces every row of every table with the rows of the database at path, which
+// checkBackupFile has passed and openStore has brought to this relay's schema. It's one transaction:
+// a failure leaves the database as it was. The relay may keep running (SQLite's lock serializes it with
+// this), but it reads the saved settings only when it starts.
+func (s *store) restoreFrom(path string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	ctx := context.Background()
+	c, err := s.db.Conn(ctx)
+	if err != nil {
+		return err
+	}
+	defer c.Close()
+	if _, err := c.ExecContext(ctx, `ATTACH DATABASE ? AS backup`, path); err != nil {
+		return err
+	}
+	defer c.ExecContext(ctx, `DETACH DATABASE backup`)
+
+	names := func(q string, args ...any) ([]string, error) {
+		rows, err := c.QueryContext(ctx, q, args...)
+		if err != nil {
+			return nil, err
+		}
+		defer rows.Close()
+		var out []string
+		for rows.Next() {
+			var n string
+			if err := rows.Scan(&n); err != nil {
+				return nil, err
+			}
+			out = append(out, n)
+		}
+		return out, rows.Err()
+	}
+	quote := func(n string) string { return `"` + strings.ReplaceAll(n, `"`, `""`) + `"` }
+	tables, err := names(`SELECT name FROM main.sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name`)
+	if err != nil {
+		return err
+	}
+	copies := make([]string, 0, len(tables))
+	for _, t := range tables {
+		cols, err := names(`SELECT name FROM pragma_table_info(?, 'main')`, t)
+		if err != nil {
+			return err
+		}
+		for i, col := range cols {
+			cols[i] = quote(col)
+		}
+		list := strings.Join(cols, ", ")
+		copies = append(copies, fmt.Sprintf(`INSERT INTO main.%s (%s) SELECT %s FROM backup.%s`, quote(t), list, list, quote(t)))
+	}
+
+	tx, err := c.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	// Rows go in table by table, so a phone may come before its account: the check waits for the commit.
+	if _, err := tx.Exec(`PRAGMA defer_foreign_keys = ON`); err != nil {
+		return err
+	}
+	for _, t := range tables {
+		if _, err := tx.Exec(`DELETE FROM main.` + quote(t)); err != nil {
+			return err
+		}
+	}
+	for i, q := range copies {
+		if _, err := tx.Exec(q); err != nil {
+			return fmt.Errorf("copying %s: %w", tables[i], err)
+		}
+	}
+	return tx.Commit()
 }
 
 func (s *store) setPlan(id int64, name string) error {

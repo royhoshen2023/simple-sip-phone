@@ -27,6 +27,11 @@ const adminHelp = `Manage the relay's accounts. On the machine that runs it:
   delete <id>                  delete it, its key and its phones
   backup                       write a consistent copy of the database to standard output:
                                docker exec sippush-relay-1 /relay admin backup > relay-backup.db
+  check                        test a backup that comes on standard input, and say what's in it:
+                               docker exec -i sippush-relay-1 /relay admin check < relay-backup.db
+  restore                      check a backup, then replace every account, key, phone, setting and
+                               push count with the backup's; restart the relay afterwards:
+                               docker exec -i sippush-relay-1 /relay admin restore < relay-backup.db
 `
 
 // runAdmin runs one admin command against the database the relay uses. The relay can keep running:
@@ -51,7 +56,7 @@ func runAdmin(args []string, stdout, stderr io.Writer) int {
 		return 1
 	}
 	defer st.close()
-	if err := admin(st, cfg.dataDir, cfg.smtpHost != "", args, stdout, time.Now()); err != nil {
+	if err := admin(st, cfg.dataDir, cfg.smtpHost != "", args, os.Stdin, stdout, time.Now()); err != nil {
 		fmt.Fprintln(stderr, err)
 		return 1
 	}
@@ -60,14 +65,18 @@ func runAdmin(args []string, stdout, stderr io.Writer) int {
 
 var errUsage = errors.New("unknown command or wrong arguments: relay admin help")
 
-// admin runs one command. emails: the relay sends email, for the notices "show" prints.
-func admin(st *store, dataDir string, emails bool, args []string, out io.Writer, now time.Time) error {
+// admin runs one command. emails: the relay sends email, for the notices "show" prints. in: the
+// backup for "check" and "restore".
+func admin(st *store, dataDir string, emails bool, args []string, in io.Reader, out io.Writer, now time.Time) error {
 	cmd, args := args[0], args[1:]
 	if cmd == "list" && len(args) == 0 {
 		return adminList(st, out, now)
 	}
 	if cmd == "backup" && len(args) == 0 {
 		return adminBackup(st, dataDir, out, now)
+	}
+	if (cmd == "check" || cmd == "restore") && len(args) == 0 {
+		return adminRestore(st, dataDir, in, out, now, cmd == "restore")
 	}
 	if cmd == "create" && len(args) >= 1 && len(args) <= 3 {
 		email := cleanEmail(args[0])
@@ -249,6 +258,99 @@ func adminShow(st *store, id int64, out io.Writer, now time.Time, emails bool) e
 		fmt.Fprintln(out, "\nnotice: "+n)
 	}
 	return nil
+}
+
+const (
+	beforeRestore    = "before-restore.db" // the database as it was before the last restore
+	beforeRestoreAge = 14 * 24 * time.Hour // then it's deleted, like the nightly copies
+)
+
+// adminRestore reads a backup from in into the data folder (the container's only writable place),
+// checks it and says what's in it. With replace, it then keeps a copy of the database as it is in
+// before-restore.db and replaces its contents with the backup's.
+func adminRestore(st *store, dataDir string, in io.Reader, out io.Writer, now time.Time, replace bool) error {
+	dir := filepath.Join(dataDir, fmt.Sprintf("restore-%d", now.UnixNano()))
+	if err := os.Mkdir(dir, 0o700); err != nil {
+		return err
+	}
+	defer os.RemoveAll(dir)
+	path := filepath.Join(dir, "relay.db")
+	f, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
+	if err != nil {
+		return err
+	}
+	n, err := io.Copy(f, in)
+	if cerr := f.Close(); err == nil {
+		err = cerr
+	}
+	if err != nil {
+		return fmt.Errorf("reading the backup: %w", err)
+	}
+	if n == 0 {
+		return errors.New("no backup came on standard input: docker exec -i <container> /relay admin check < relay-backup.db (with -i)")
+	}
+	if err := checkBackupFile(path); err != nil {
+		return err
+	}
+	// Opening it with the schema brings an older backup up to this relay's version.
+	backup, err := openStore(dir, st.envPlans)
+	if err != nil {
+		return fmt.Errorf("the backup can't be opened: %w", err)
+	}
+	got, err := backup.summary()
+	backup.close()
+	if err != nil {
+		return fmt.Errorf("the backup can't be read: %w", err)
+	}
+	fmt.Fprintf(out, "The backup: %s.\n", got)
+	if !replace {
+		fmt.Fprintln(out, "It's a good backup. To put it back: relay admin restore, with the same file.")
+		return nil
+	}
+
+	if was, err := st.summary(); err == nil {
+		fmt.Fprintf(out, "Replacing:  %s.\n", was)
+	}
+	safety := filepath.Join(dataDir, beforeRestore)
+	if err := os.Remove(safety); err != nil && !errors.Is(err, os.ErrNotExist) {
+		return err
+	}
+	if err := st.backup(safety); err != nil {
+		return fmt.Errorf("keeping a copy of the database before the restore: %w", err)
+	}
+	if err := st.restoreFrom(path); err != nil {
+		return fmt.Errorf("the restore failed, and the database is as it was: %w", err)
+	}
+	fmt.Fprintf(out, "Restored. The database as it was is in %s in the data folder for 14 days.\n", beforeRestore)
+	fmt.Fprintln(out, "Restart the relay now, so it uses the backup's saved settings too.")
+	return nil
+}
+
+// tidyFiles deletes what admin commands leave in the data folder: the copy made before a restore, once
+// it's 14 days old, and the files of a backup or restore that was interrupted.
+func tidyFiles(dataDir string, now time.Time) error {
+	entries, err := os.ReadDir(dataDir)
+	if err != nil {
+		return err
+	}
+	var first error
+	for _, e := range entries {
+		name := e.Name()
+		info, err := e.Info()
+		if err != nil {
+			continue
+		}
+		age := now.Sub(info.ModTime())
+		old := (name == beforeRestore && age > beforeRestoreAge) ||
+			((strings.HasPrefix(name, "backup-") || strings.HasPrefix(name, "restore-")) && age > time.Hour)
+		if !old {
+			continue
+		}
+		if err := os.RemoveAll(filepath.Join(dataDir, name)); err != nil && first == nil {
+			first = err
+		}
+	}
+	return first
 }
 
 // adminBackup copies the database next to itself (VACUUM INTO: consistent while the relay writes),
