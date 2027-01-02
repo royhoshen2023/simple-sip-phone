@@ -114,7 +114,10 @@ counts. Check each answer against the explanation Play Console shows next to it 
   encrypted.
 - **Account creation:** the app doesn't let users create an account. The PBX's administrator makes the
   extension, so there is no account with us to delete.
-- **Data deletion:** nothing is kept by us. The app's data is on the phone, and uninstalling deletes it.
+- **Data deletion:** the app's data is on the phone, and uninstalling deletes it. The push relay keeps a
+  SHA-256 hash of the phone's push token, to count the PBX's phones toward its relay plan. It deletes it
+  90 days after the last push, or once Google says the token no longer works (after the app is
+  uninstalled). So "Device or other IDs" below stays declared as collected.
 
 Data types. All are **collected, not shared**, **required**, and for **App functionality** only:
 

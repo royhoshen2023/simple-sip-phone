@@ -18,7 +18,14 @@ https://www.simplesipphone.app/privacy/
 ## App Privacy (the "nutrition label")
 Answer **"No, we do not collect data from this app."** The app only talks to the user's own PBX and
 to Apple's push service. The push relay (which the PBX, not the app, sends to) gets the caller details
-encrypted, can't read them, and keeps nothing beyond delivering the push in real time (see PRIVACY.md).
+encrypted and can't read them (see PRIVACY.md).
+
+**Once PBXs register with the relay (module 1.14, relay accounts):** the relay keeps a SHA-256 hash of
+each phone's push token for up to 90 days after its last push, to count a PBX's phones toward its plan.
+The token reaches the relay from the PBX, not from the app, and the hash is tied to the PBX's account,
+not to the app's user. My reading is that "No" still holds, but a cautious answer is **Identifiers →
+Device ID**, used for **App Functionality**, **not linked** to the user, **not used for tracking**.
+Check Apple's definitions in App Store Connect and choose before relay accounts go live.
 
 ## Marketing URL (optional)
 https://www.simplesipphone.app/

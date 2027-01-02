@@ -1,12 +1,13 @@
 # Privacy Policy: Simple Sip Phone
 
-_Effective 1 January 2027_
+_Effective 2 January 2027_
 
 Simple Sip Phone is a phone app for your own office phone system (PBX), for iPhone and Android. It is
-built so that **the developer never receives your calls, contacts or account details**: there is no
-account with us, no analytics, no advertising and no tracking. The only service the developer runs is
-an optional push relay that passes incoming-call notifications from your PBX to Apple or Google. Who is
-calling is encrypted before it leaves your PBX, so the relay can't read it (see below).
+built so that **the developer never receives your calls, contacts or account details**: app users have
+no account with us, and there are no analytics, no advertising and no tracking. The only service the
+developer runs is an optional push relay that passes incoming-call notifications from your PBX to Apple
+or Google. Who is calling is encrypted before it leaves your PBX, so the relay can't read it. PBXs that
+use the relay register with it, with their administrator's email address (see below).
 
 This policy covers both apps. Where they differ, it says so.
 
@@ -59,11 +60,29 @@ through it, which is its default):
   or a cancelled call, and a call ID. The caller's number and name, your extension and the time
   are encrypted by your PBX with a key made from your extension's SIP password, which only your PBX
   and your phone know. The relay and Cloudflare, which carries the connection to it, can't read them.
-- The relay passes the notification to Apple (iPhone) or Google (Android) and keeps nothing. Its log has
-  one line per notification: Apple or Google, the first 8 characters of the push token, call or cancel,
-  their answer and the time it took. Cloudflare and the relay also see your PBX's internet address, which
-  the relay uses only to limit how many notifications one PBX can send.
+- The relay passes the notification to Apple (iPhone) or Google (Android). Its log has one line per
+  notification: Apple or Google, the first 8 characters of the push token, the PBX's account number,
+  call or cancel, their answer and the time it took. Cloudflare and the relay also see your PBX's
+  internet address, which the relay uses only to limit how many notifications one PBX can send.
 - The app shows a notification only if it decrypts with your SIP password. Others are ignored.
+
+**PBX accounts with the push relay.** The relay serves PBXs whose administrator registers them, on the
+push module's page. The account belongs to the PBX, not to the app's users. For each account the relay
+keeps:
+
+- The email address the administrator entered, and the PBX's name from its settings. The address is used
+  only to confirm it, with an emailed link, and to say when the PBX has more phones than its plan. It
+  isn't shared, and nothing else is sent to it. The emails go through an email delivery service.
+- The account's plan, its key as a one-way hash (SHA-256), and when it last sent a notification.
+- For each phone the PBX sends notifications to, a one-way hash (SHA-256) of the phone's push token, with
+  the dates of its first and last notification, to count the PBX's phones toward its plan. The relay
+  can't turn the hash back into the token, and it knows nothing else about the phone or its user. A
+  phone's hash is deleted 90 days after its last notification, or at once when Apple or Google says the
+  token no longer works (the app was removed, for example).
+
+The administrator can delete the account at any time, with **Remove registration** on the module's page;
+everything above goes with it. An account that sends no notification for a year is deleted. Unused
+confirmation links are deleted after 30 days.
 
 **To Apple** (iPhone app):
 

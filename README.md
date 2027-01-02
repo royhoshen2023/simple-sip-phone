@@ -211,7 +211,8 @@ See [DEPLOY.md](DEPLOY.md) for TestFlight and App Store. The app icon's source i
 ## Privacy
 
 See [PRIVACY.md](PRIVACY.md). The app sends nothing to the developer: only to your own PBX and Apple's push service.
-The push relay only passes on encrypted call notifications from the PBX and keeps nothing.
+The push relay only passes on encrypted call notifications from the PBX. It keeps each registered PBX's
+email address and, to count its phones, a hash of each phone's push token.
 
 ## License
 

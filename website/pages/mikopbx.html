@@ -26,8 +26,9 @@
       <article class="feature">
         <div class="feature-icon"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4.5" y="10.5" width="15" height="10.5" rx="2.5"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/></svg></div>
         <h3>No Apple account needed</h3>
-        <p>Pushes go through the free Simple Sip Phone relay. The caller's name and number are encrypted with the extension's
-          SIP password first, so the relay can't read them. Built the app yourself? Use your own Apple key instead.</p>
+        <p>Pushes go through the Simple Sip Phone relay, free for up to 5 phones per PBX. The caller's name and number are
+          encrypted with the extension's SIP password first, so the relay can't read them. Built the app yourself? Use your
+          own Apple key instead.</p>
       </article>
       <article class="feature">
         <div class="feature-icon"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M8 12.5l2.7 2.7L16 9.8"/></svg></div>
@@ -88,8 +89,9 @@
       </div>
       <div class="step">
         <h3>Check the settings</h3>
-        <p><strong>Send pushes via</strong> is already the SipPhone push relay: nothing to enter. Turn on recordings if you
-          want them.</p>
+        <p><strong>Send pushes via</strong> is already the SipPhone push relay. From module 1.14, register the PBX under
+          <strong>Push relay account</strong>: enter your email address, choose <strong>Register this PBX</strong>, and
+          confirm the address with the link the relay emails you. Turn on recordings if you want them.</p>
       </div>
       <div class="step">
         <h3>Sign in on an iPhone</h3>
@@ -132,6 +134,9 @@
             <strong>This PBX, with my own Apple APNs key</strong>: only for your own build of the app, with your Team ID, Key ID
             and <code>.p8</code> key.</td></tr>
           <tr><td>Relay address</td><td>Leave it empty for the default relay.</td></tr>
+          <tr><td>Push relay account</td><td>From module 1.14: registers the PBX with the relay, with an email address. It shows
+            the plan and how many phones the relay woke for the PBX in the last 30 days (5 on the free plan), with buttons
+            to resend the confirmation link, change the email, replace the key or remove the registration.</td></tr>
           <tr><td>Seconds to wait</td><td>How long a call waits for the woken iPhone to register before MikoPBX dials it: 3 to
             30 seconds, 20 by default.</td></tr>
           <tr><td>Let app users play recordings of their own calls</td><td>Off by default. Fills the app's Recordings tab with
@@ -169,6 +174,12 @@ php -f $d/diagnose.php 201 reload   # regenerate pjsip.conf and the dialplan</co
         <tbody>
           <tr><td><code>push relay unreachable</code></td><td>The PBX can't reach the relay over HTTPS (outgoing port 443).</td></tr>
           <tr><td><code>TooManyRequests</code></td><td>The relay's limit per phone or per PBX was reached.</td></tr>
+          <tr><td><code>KeyRequired</code>, <code>BadKey</code></td><td>The relay needs the PBX registered, or doesn't know its
+            key: see <strong>Push relay account</strong> on the module's page.</td></tr>
+          <tr><td><code>EmailNotConfirmed</code></td><td>Confirm the relay account with the link it emailed, or resend it from
+            the module's page.</td></tr>
+          <tr><td><code>PlanLimit</code></td><td>The PBX has more phones than its relay plan: the ones beyond it ring only while
+            the app is open.</td></tr>
           <tr><td><code>has no SIP password to encrypt the push with</code></td><td>Give the extension a SIP password.</td></tr>
           <tr><td><code>BadDeviceToken</code></td><td>With your own key: the app's build type and the Apple push environment don't
             match. Xcode builds use the sandbox; TestFlight and App Store builds use production.</td></tr>
