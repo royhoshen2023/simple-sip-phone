@@ -162,6 +162,11 @@ Run them in the relay's container, while it runs:
 docker exec sippush-relay-1 /relay admin list
 ```
 
+The container is named after the Container Manager project: `sippush-relay-1` for a project named
+`sippush`, `sippushrelay-relay-1` for one named `sippushrelay`. Container Manager's **Container** list
+shows it, as does `sudo docker ps --format '{{.Names}}'`. Use your name in the commands below. With the
+wrong name, docker answers `No such container` and the command changes nothing.
+
 | Command | |
 | --- | --- |
 | `list` | Every account: email, PBX, plan, phones, confirmed, last push, state |
@@ -198,7 +203,8 @@ user `root` (make the `backup` folder first):
 ```
 
 and include that folder in Hyper Backup. To restore, stop the project, copy a backup over
-`relay.db` in the volume (`docker volume inspect sippush_relay-data` shows where it is), delete
+`relay.db` in the volume (`docker volume inspect sippush_relay-data` shows where it is: the project's name, then
+`_relay-data`), delete
 `relay.db-wal` and `relay.db-shm` next to it, and start the project again.
 
 The relay deletes on its own: phones not seen for 90 days, confirmation links after 30 days, and
