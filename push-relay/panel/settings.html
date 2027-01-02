@@ -9,12 +9,17 @@
     <span class="muted">({{.CutoffSource}})</span></p>
   <p>Pushes without a key in the last 7 days: <strong>{{.KeylessWeek}}</strong>.
     Before the date, each answer tells the PBX's module when they stop; announce the date too.</p>
-  <form class="row" method="post" action="/settings">{{template "csrf" $.CSRF}}
-    <input type="hidden" name="action" value="cutoff">
-    <label>Refuse from <input type="date" name="value" value="{{.Cutoff}}"></label>
-    <button type="submit">Save date</button>
-    <button type="submit" name="value" value="" class="quiet">No end date</button>
-  </form>
+  <div class="row">
+    <form class="row" method="post" action="/settings">{{template "csrf" $.CSRF}}
+      <input type="hidden" name="action" value="cutoff">
+      <label>Refuse from <input type="date" name="value" value="{{.Cutoff}}"></label>
+      <button type="submit">Save date</button>
+    </form>
+    <form class="row" method="post" action="/settings">{{template "csrf" $.CSRF}}
+      <input type="hidden" name="action" value="cutoff"><input type="hidden" name="value" value="">
+      <button type="submit" class="quiet">No end date</button>
+    </form>
+  </div>
   {{if .CutoffSaved}}<form class="row" method="post" action="/settings">{{template "csrf" $.CSRF}}
     <input type="hidden" name="action" value="cutoff-env">
     <button type="submit" class="quiet">Use the .env value again{{if .EnvCutoff}} ({{.EnvCutoff}}){{else}} (no end date){{end}}</button>

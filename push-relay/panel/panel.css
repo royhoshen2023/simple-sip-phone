@@ -61,6 +61,7 @@ dl.details dd { margin: 0; }
 form { margin: 0; }
 .row { display: flex; flex-wrap: wrap; align-items: flex-end; gap: .5rem .7rem; margin: .5rem 0; }
 .row .hint { margin: 0; flex-basis: 100%; }
+.row > form.row { margin: 0; }
 .row label.grow { flex: 1 1 16rem; }
 .stack { display: grid; gap: .8rem; max-width: 30rem; }
 .filters { display: flex; flex-wrap: wrap; align-items: flex-end; gap: .5rem .8rem; margin-bottom: .6rem; }

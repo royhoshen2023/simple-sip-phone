@@ -74,7 +74,9 @@ func (p *panel) guard(next http.Handler) http.Handler {
 		h.Set("content-security-policy", "default-src 'none'; style-src 'self'; img-src 'self' data:; form-action 'self'; frame-ancestors 'none'; base-uri 'none'")
 		h.Set("cache-control", "no-store, no-transform") // no-transform: Cloudflare leaves the email addresses alone
 		h.Set("x-content-type-options", "nosniff")
-		h.Set("referrer-policy", "no-referrer")
+		// same-origin, not no-referrer: under no-referrer, browsers send "Origin: null" with every POST,
+		// and the panel's own forms would be refused.
+		h.Set("referrer-policy", "same-origin")
 		h.Set("x-frame-options", "DENY")
 
 		email, err := p.access.verify(r.Context(), r.Header.Get(accessHeader))
@@ -86,8 +88,8 @@ func (p *panel) guard(next http.Handler) http.Handler {
 		if r.Method == http.MethodPost {
 			r.Body = http.MaxBytesReader(w, r.Body, 64*1024)
 			if !sameOrigin(r) {
-				p.rl.log.Printf("panel: refused %s %s: not from the panel's own page (origin %q, host %q)", r.Method, r.URL.Path,
-					r.Header.Get("origin"), r.Host)
+				p.rl.log.Printf("panel: refused %s %s: not from the panel's own page (sec-fetch-site %q, origin %q, host %q)",
+					r.Method, r.URL.Path, r.Header.Get("sec-fetch-site"), r.Header.Get("origin"), r.Host)
 				denied(w, "This form didn't come from the panel's own page.")
 				return
 			}
@@ -107,10 +109,13 @@ func denied(w http.ResponseWriter, why string) {
 	fmt.Fprintf(w, "The SipPhone relay's admin panel opens only through Cloudflare Access, for the addresses in ADMIN_EMAILS.\n\n%s\n", why)
 }
 
-// sameOrigin: a browser sends Origin with every form POST; it must be the panel's own host.
-// cloudflared passes the public hostname on as Host, or in X-Forwarded-Host when its route sets
-// another Host header.
+// sameOrigin: is this POST from one of the panel's own pages? Browsers say so in Sec-Fetch-Site. An
+// older browser without it sends Origin, which must be the panel's own host: cloudflared passes the
+// public hostname on as Host, or in X-Forwarded-Host when its route sets another Host header.
 func sameOrigin(r *http.Request) bool {
+	if site := r.Header.Get("sec-fetch-site"); site != "" {
+		return site == "same-origin"
+	}
 	origin := r.Header.Get("origin")
 	if origin == "" {
 		return false

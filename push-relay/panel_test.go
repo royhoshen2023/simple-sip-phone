@@ -126,7 +126,7 @@ func TestPanelNeedsAccess(t *testing.T) {
 		"content-security-policy": "default-src 'none'; style-src 'self'; img-src 'self' data:; form-action 'self'; frame-ancestors 'none'; base-uri 'none'",
 		"cache-control":           "no-store, no-transform",
 		"x-content-type-options":  "nosniff",
-		"referrer-policy":         "no-referrer",
+		"referrer-policy":         "same-origin",
 		"x-frame-options":         "DENY",
 	} {
 		if got := p.header.Get(name); got != want {
@@ -181,6 +181,18 @@ func TestPanelForms(t *testing.T) {
 	}
 	if p := h.postRaw("/accounts/1", f, h.server.URL); p.status != 303 || p.header.Get("location") != "/accounts/1?done=confirm" {
 		t.Errorf("the panel's own form: %d %s", p.status, p.header.Get("location"))
+	}
+	// Browsers say where a request comes from in Sec-Fetch-Site; it wins over Origin.
+	for site, want := range map[string]int{"same-origin": 303, "same-site": 403, "cross-site": 403, "none": 403} {
+		for _, origin := range []string{"null", h.server.URL} {
+			req, _ := http.NewRequest(http.MethodPost, h.server.URL+"/accounts/1", strings.NewReader(f.Encode()))
+			req.Header.Set("content-type", "application/x-www-form-urlencoded")
+			req.Header.Set("origin", origin)
+			req.Header.Set("sec-fetch-site", site)
+			if p := h.do(req, h.token()); p.status != want {
+				t.Errorf("sec-fetch-site %s, origin %s: %d", site, origin, p.status)
+			}
+		}
 	}
 	// A tunnel route with its own Host header: cloudflared passes the public hostname in X-Forwarded-Host.
 	req, _ := http.NewRequest(http.MethodPost, h.server.URL+"/accounts/1", strings.NewReader(f.Encode()))
@@ -400,6 +412,20 @@ func TestPanelPages(t *testing.T) {
 		}
 		if strings.Contains(p.body, "<script>") || strings.Contains(p.body, "<img src") {
 			t.Errorf("%s: the PBX's name or note isn't escaped", path)
+		}
+	}
+	// A browser sends every field of a form, so two with one name would send both values, and the
+	// panel would read the first: each form's names must be its own.
+	formRE, nameRE := regexp.MustCompile(`(?s)<form.*?</form>`), regexp.MustCompile(`\sname="([^"]+)"`)
+	for _, path := range []string{"/accounts/1", "/accounts/2", "/new", "/settings", "/accounts"} {
+		for _, form := range formRE.FindAllString(h.get(path).body, -1) {
+			seen := map[string]bool{}
+			for _, m := range nameRE.FindAllStringSubmatch(form, -1) {
+				if seen[m[1]] {
+					t.Errorf("%s: a form has two fields named %q:\n%s", path, m[1], form)
+				}
+				seen[m[1]] = true
+			}
 		}
 	}
 	over := h.get("/accounts?state=over").body

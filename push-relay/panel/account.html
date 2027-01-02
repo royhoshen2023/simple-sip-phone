@@ -27,12 +27,17 @@
     <label>Plan <select name="value">{{range .Plans}}<option value="{{.Name}}"{{if eq .Name $.Data.A.OwnPlan}} selected{{end}}>{{.Name}} ({{if .Phones}}{{.Phones}} phones{{else}}any number{{end}})</option>{{end}}</select></label>
     <button type="submit">Set plan</button>
   </form>
-  <form class="row" method="post" action="/accounts/{{.A.ID}}">{{template "csrf" $.CSRF}}
-    <input type="hidden" name="action" value="until">
-    <label>Access until <input type="date" name="value" value="{{.UntilValue}}"></label>
-    <button type="submit">Set date</button>
-    {{if not .A.AccessUntil.IsZero}}<button type="submit" name="value" value="" class="quiet">No end date</button>{{end}}
-  </form>
+  <div class="row">
+    <form class="row" method="post" action="/accounts/{{.A.ID}}">{{template "csrf" $.CSRF}}
+      <input type="hidden" name="action" value="until">
+      <label>Access until <input type="date" name="value" value="{{.UntilValue}}"></label>
+      <button type="submit">Set date</button>
+    </form>
+    {{if not .A.AccessUntil.IsZero}}<form class="row" method="post" action="/accounts/{{.A.ID}}">{{template "csrf" $.CSRF}}
+      <input type="hidden" name="action" value="until"><input type="hidden" name="value" value="">
+      <button type="submit" class="quiet">No end date</button>
+    </form>{{end}}
+  </div>
   <p class="hint">{{if .OnSignupPlan}}It's on the {{.A.OwnPlan}} plan, which registrations get: a date changes nothing.{{else}}Its last day on the {{.A.OwnPlan}} plan. From the next day it has the {{.A.PlanAfter}} plan; 14 days before, its admin gets an email and a notice on the module's page.{{end}}</p>
   <form class="row" method="post" action="/accounts/{{.A.ID}}">{{template "csrf" $.CSRF}}
     <input type="hidden" name="action" value="note">
