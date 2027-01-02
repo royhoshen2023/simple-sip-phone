@@ -569,11 +569,21 @@ func TestPhonesCountFor30Days(t *testing.T) {
 
 func TestFCMPhonesCountToo(t *testing.T) {
 	h := newAccountHarness(t)
-	h.relay.fcm = nil
 	key, _ := h.register("a@example.com")
-	p := h.push(key, map[string]any{"provider": "fcm", "token": testFCMToken, "environment": nil, "project": "simple-sip-phone"})
-	if p.status != 503 {
-		t.Fatalf("fcm without a service account: %d", p.status)
+	android := map[string]any{"provider": "fcm", "token": testFCMToken, "environment": nil, "project": testProject}
+
+	// A relay without Firebase can't wake the phone, so it doesn't count.
+	h.relay.fcm = nil
+	if p := h.push(key, android); p.status != 503 || p.body["reason"] != "FCMNotConfigured" {
+		t.Fatalf("fcm without a service account: %d %s", p.status, p.raw)
+	}
+	if phones, _ := h.store.phonesOfAccount(1); len(phones) != 0 {
+		t.Errorf("a phone the relay can't wake was counted: %+v", phones)
+	}
+
+	_, h.relay.fcm = fakeFCM(t)
+	if p := h.push(key, android); p.status != 200 {
+		t.Fatalf("fcm push: %d %s", p.status, p.raw)
 	}
 	phones, _ := h.store.phonesOfAccount(1)
 	if len(phones) != 1 || phones[0].provider != "fcm" {

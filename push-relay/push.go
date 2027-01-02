@@ -186,6 +186,12 @@ func (rl *relay) handlePush(w http.ResponseWriter, r *http.Request) {
 		rl.logPush(req, token, accountID, http.StatusTooManyRequests, "TooManyRequests (relay limit)", started)
 		return
 	}
+	// Before the account checks, so a phone the relay can't wake never counts toward a plan.
+	if req.isFCM() && rl.fcm == nil {
+		reply(w, http.StatusServiceUnavailable, "FCMNotConfigured")
+		rl.logPush(req, token, accountID, http.StatusServiceUnavailable, "FCMNotConfigured (no Firebase service account)", started)
+		return
+	}
 	if checks {
 		if status, reason := rl.checkPush(w, acct, token, req.provider()); status != 0 {
 			reply(w, status, reason)
@@ -199,11 +205,6 @@ func (rl *relay) handlePush(w http.ResponseWriter, r *http.Request) {
 	var res apnsResult
 	var err error
 	if req.isFCM() {
-		if rl.fcm == nil {
-			reply(w, http.StatusServiceUnavailable, "FCMNotConfigured")
-			rl.logPush(req, token, accountID, http.StatusServiceUnavailable, "FCMNotConfigured (no Firebase service account)", started)
-			return
-		}
 		// FCM data values are strings; the same fields as the iPhone's push.
 		res, err = rl.fcm.send(ctx, req.Project, token, map[string]string{
 			"v": "1", "type": req.Type, "callId": req.CallID, "enc": req.Enc,

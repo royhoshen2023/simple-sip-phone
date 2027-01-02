@@ -157,6 +157,14 @@ type fcmHarness struct {
 func newFCMHarness(t *testing.T) *fcmHarness {
 	t.Helper()
 	h := newHarness(t)
+	google, client := fakeFCM(t)
+	h.relay.fcm = client
+	return &fcmHarness{harness: h, google: google, client: client}
+}
+
+// fakeFCM is a fake Google and an FCM client that sends to it.
+func fakeFCM(t *testing.T) (*fakeGoogle, *fcmClient) {
+	t.Helper()
 	key := rsaKey(t)
 	google := &fakeGoogle{t: t, key: &key.PublicKey}
 	server := httptest.NewServer(google)
@@ -166,9 +174,7 @@ func newFCMHarness(t *testing.T) *fcmHarness {
 	if err != nil {
 		t.Fatal(err)
 	}
-	client := newFCMClient(account, parsed, server.URL, server.Client())
-	h.relay.fcm = client
-	return &fcmHarness{harness: h, google: google, client: client}
+	return google, newFCMClient(account, parsed, server.URL, server.Client())
 }
 
 func fcmRequest(fields map[string]any) string {
