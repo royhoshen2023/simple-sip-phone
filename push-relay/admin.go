@@ -18,6 +18,7 @@ const adminHelp = `Manage the relay's accounts. On the machine that runs it:
   list                         every account: plan, phones, confirmed, last push
   show <id>                    one account, with its phones
   plan <id> <plan>             change its plan (plans: %s)
+  until <id> <YYYY-MM-DD|none> its last day on its plan; then it has the plan registrations get
   confirm <id>                 confirm its email by hand (when the relay sends no email)
   suspend <id> | resume <id>   stop, or restart, its pushes
   note <id> <text>             keep a note of your own with it
@@ -73,7 +74,7 @@ func admin(st *store, dataDir string, emails bool, args []string, out io.Writer,
 		if email == "" {
 			return fmt.Errorf("%q isn't an email address", args[0])
 		}
-		planName, label := st.plans[0].name, ""
+		planName, label := st.plansNow()[0].name, ""
 		if len(args) > 1 {
 			planName = args[1]
 		}
@@ -82,7 +83,7 @@ func admin(st *store, dataDir string, emails bool, args []string, out io.Writer,
 		}
 		id, key, _, err := st.createAccountOnPlan(email, label, planName, now)
 		if errors.Is(err, errBadPlan) {
-			return fmt.Errorf("no plan %q: plans are %s", planName, planList(st.plans))
+			return fmt.Errorf("no plan %q: plans are %s", planName, planList(st.plansNow()))
 		}
 		if err != nil {
 			return err
@@ -118,9 +119,22 @@ func admin(st *store, dataDir string, emails bool, args []string, out io.Writer,
 	case cmd == "plan" && len(rest) == 1:
 		err := st.setPlan(id, rest[0])
 		if errors.Is(err, errBadPlan) {
-			return fmt.Errorf("no plan %q: plans are %s", rest[0], planList(st.plans))
+			return fmt.Errorf("no plan %q: plans are %s", rest[0], planList(st.plansNow()))
 		}
 		return done(err, "plan "+rest[0])
+	case cmd == "until" && len(rest) == 1:
+		var until time.Time
+		if rest[0] != "none" {
+			if until, err = time.Parse(dateFormat, rest[0]); err != nil {
+				return fmt.Errorf("%q isn't a date like 2027-06-30, or none", rest[0])
+			}
+		}
+		what := "no access date: its plan has no end"
+		if !until.IsZero() {
+			what = fmt.Sprintf("its plan ends after %s; from %s it has the plan %s", rest[0],
+				accessEnd(until).Format(dateFormat), st.plansNow()[0].name)
+		}
+		return done(st.setAccessUntil(id, until), what)
 	case cmd == "confirm" && len(rest) == 0:
 		return done(st.setConfirmed(id, now), "email confirmed")
 	case cmd == "suspend" && len(rest) == 0:
@@ -149,6 +163,17 @@ func day(t time.Time) string {
 	return t.UTC().Format(dateFormat)
 }
 
+// untilText is an account's access date for the list: "-", the date, or the date and the plan it had.
+func untilText(a *account, now time.Time) string {
+	if a.accessUntil.IsZero() {
+		return "-"
+	}
+	if a.plan != a.ownPlan {
+		return day(a.accessUntil) + " (was " + a.ownPlan + ")"
+	}
+	return day(a.accessUntil)
+}
+
 func phonesText(a *account) string {
 	if a.phoneLimit == 0 {
 		return strconv.Itoa(a.phones)
@@ -166,7 +191,7 @@ func adminList(st *store, out io.Writer, now time.Time) error {
 		return nil
 	}
 	tw := tabwriter.NewWriter(out, 0, 0, 2, ' ', 0)
-	fmt.Fprintln(tw, "ID\tEMAIL\tPBX\tPLAN\tPHONES\tCONFIRMED\tLAST PUSH\tSTATE")
+	fmt.Fprintln(tw, "ID\tEMAIL\tPBX\tPLAN\tUNTIL\tPHONES\tCONFIRMED\tLAST PUSH\tSTATE")
 	for _, a := range list {
 		state := "ok"
 		switch {
@@ -177,7 +202,7 @@ func adminList(st *store, out io.Writer, now time.Time) error {
 		case a.phoneLimit > 0 && a.phones > a.phoneLimit:
 			state = "over plan since " + day(a.overSince)
 		}
-		fmt.Fprintf(tw, "%d\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n", a.id, a.email, a.label, a.plan, phonesText(a),
+		fmt.Fprintf(tw, "%d\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n", a.id, a.email, a.label, a.plan, untilText(a, now), phonesText(a),
 			day(a.confirmed), day(a.lastUsed), state)
 	}
 	return tw.Flush()
@@ -193,6 +218,13 @@ func adminShow(st *store, id int64, out io.Writer, now time.Time, emails bool) e
 	}
 	fmt.Fprintf(out, "account %d\nemail      %s\nPBX        %s\nplan       %s\nphones     %s (seen in the last 30 days)\n",
 		a.id, a.email, a.label, a.plan, phonesText(a))
+	if !a.accessUntil.IsZero() {
+		verb := "ends"
+		if a.plan != a.ownPlan {
+			verb = "ended"
+		}
+		fmt.Fprintf(out, "until      %s: the %s plan %s then, and the %s plan applies\n", day(a.accessUntil), a.ownPlan, verb, a.planAfter)
+	}
 	fmt.Fprintf(out, "created    %s\nconfirmed  %s\nlast push  %s\nsuspended  %t\n", day(a.created), day(a.confirmed), day(a.lastUsed), a.suspended)
 	if !a.overSince.IsZero() {
 		fmt.Fprintf(out, "over plan  since %s; phones beyond it ring until %s\n", day(a.overSince), day(a.overSince.Add(overLimitGrace)))

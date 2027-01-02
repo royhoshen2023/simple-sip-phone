@@ -133,6 +133,25 @@ https://www.simplesipphone.app/
 `, pbx, link)
 }
 
+func accessEndingEmail(a *account) (string, string) {
+	pbx := "your PBX"
+	if a.label != "" {
+		pbx = "the PBX \"" + a.label + "\""
+	}
+	return "Your PBX's SipPhone relay plan ends soon", fmt.Sprintf(`Hello,
+
+The SipPhone push relay serves %s on the %s plan until %s.
+
+From %s it's on the %s plan, which covers %s; phones beyond that ring only while the app
+is open. It has %d now. To keep the %s plan, ask for it to be renewed:
+https://www.simplesipphone.app/support/
+
+SipPhone push relay
+https://www.simplesipphone.app/
+`, pbx, a.ownPlan, a.accessUntil.Format("2 January 2006"), accessEnd(a.accessUntil).Format("2 January 2006"),
+		a.planAfter, phonesWord(a.afterLimit), a.phones, a.ownPlan)
+}
+
 func overLimitEmail(a *account, graceUntil time.Time) (string, string) {
 	pbx := "Your PBX"
 	if a.label != "" {

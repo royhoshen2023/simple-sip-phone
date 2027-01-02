@@ -210,7 +210,10 @@ func main() {
 		}
 		defer st.close()
 		rl.store = st
-		accounts = "accounts in " + cfg.accounts.dataDir + ", plans " + planList(cfg.accounts.plans)
+		accounts = "accounts in " + cfg.accounts.dataDir + ", plans " + planList(st.plansNow())
+		if st.plansSaved() {
+			accounts += " (saved in the admin panel)"
+		}
 		if cfg.accounts.smtpHost != "" {
 			m, err := newSMTPMailer(cfg.accounts.smtpHost, cfg.accounts.smtpPort, cfg.accounts.smtpUser,
 				cfg.accounts.smtpPassword, cfg.accounts.mailFrom)
@@ -224,8 +227,8 @@ func main() {
 		}
 	}
 	keyless := "pushes without a key: accepted"
-	if !cfg.accounts.keylessUntil.IsZero() {
-		keyless = "pushes without a key: accepted until " + cfg.accounts.keylessUntil.Format(dateFormat) + ", refused from then"
+	if cutoff := rl.cutoff(); !cutoff.IsZero() {
+		keyless = "pushes without a key: accepted until " + cutoff.Format(dateFormat) + ", refused from then"
 	}
 	android := "Android off (no FCM_SERVICE_ACCOUNT)"
 	if account != nil {
@@ -241,6 +244,7 @@ func main() {
 				if err := rl.store.tidy(time.Now()); err != nil {
 					logger.Printf("accounts: tidying up failed: %v", err)
 				}
+				rl.remindAccessEnding()
 			}
 		}
 	}()

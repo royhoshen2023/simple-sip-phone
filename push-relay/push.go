@@ -134,9 +134,11 @@ func (rl *relay) handlePush(w http.ResponseWriter, r *http.Request) {
 		case errors.Is(err, errNoAccount):
 			if !rl.perClient.allow(rl.clientIP(r)) {
 				reply(w, http.StatusTooManyRequests, "TooManyRequests")
+				rl.count(nil, refused)
 				return
 			}
 			reply(w, http.StatusUnauthorized, "BadKey")
+			rl.count(nil, refused)
 			return
 		case err != nil:
 			// Let the call ring: a storage problem shouldn't cost a call.
@@ -149,10 +151,12 @@ func (rl *relay) handlePush(w http.ResponseWriter, r *http.Request) {
 	if acct != nil {
 		if !rl.perKey.allow(strconv.FormatInt(acct.id, 10)) {
 			reply(w, http.StatusTooManyRequests, "TooManyRequests")
+			rl.count(acct, refused)
 			return
 		}
 	} else if !rl.perClient.allow(rl.clientIP(r)) {
 		reply(w, http.StatusTooManyRequests, "TooManyRequests")
+		rl.count(nil, refused)
 		return
 	}
 
@@ -184,18 +188,21 @@ func (rl *relay) handlePush(w http.ResponseWriter, r *http.Request) {
 	if !rl.perToken.allow(hex.EncodeToString(digest[:])) {
 		reply(w, http.StatusTooManyRequests, "TooManyRequests")
 		rl.logPush(req, token, accountID, http.StatusTooManyRequests, "TooManyRequests (relay limit)", started)
+		rl.count(acct, refused)
 		return
 	}
 	// Before the account checks, so a phone the relay can't wake never counts toward a plan.
 	if req.isFCM() && rl.fcm == nil {
 		reply(w, http.StatusServiceUnavailable, "FCMNotConfigured")
 		rl.logPush(req, token, accountID, http.StatusServiceUnavailable, "FCMNotConfigured (no Firebase service account)", started)
+		rl.count(acct, failed)
 		return
 	}
 	if checks {
 		if status, reason := rl.checkPush(w, acct, token, req.provider()); status != 0 {
 			reply(w, status, reason)
 			rl.logPush(req, token, accountID, status, reason, started)
+			rl.count(acct, refused)
 			return
 		}
 	}
@@ -217,6 +224,7 @@ func (rl *relay) handlePush(w http.ResponseWriter, r *http.Request) {
 		service := map[bool]string{false: "APNs", true: "FCM"}[req.isFCM()]
 		rl.log.Printf("push provider=%s token=%s… account=%s type=%s %s unreachable: %v", req.provider(), token[:8], accountID, req.Type, service, err)
 		reply(w, http.StatusBadGateway, service+"Unreachable")
+		rl.count(acct, failed)
 		return
 	}
 	if acct != nil && tokenIsGone(res) {
@@ -227,6 +235,26 @@ func (rl *relay) handlePush(w http.ResponseWriter, r *http.Request) {
 	}
 	reply(w, res.status, res.reason)
 	rl.logPush(req, token, accountID, res.status, res.reason, started)
+	if res.status == http.StatusOK {
+		rl.count(acct, delivered)
+	} else {
+		rl.count(acct, failed)
+	}
+}
+
+// count adds a push to its day's counts (no account: pushes without a key, or with an unknown one).
+// A storage problem is only logged: it never costs a call.
+func (rl *relay) count(a *account, o outcome) {
+	if rl.store == nil {
+		return
+	}
+	var id int64
+	if a != nil {
+		id = a.id
+	}
+	if err := rl.store.countPush(id, o, rl.clock()); err != nil {
+		rl.log.Printf("counting a push failed: %v", err)
+	}
 }
 
 // tokenIsGone is true when APNs or FCM (in APNs terms) says the token will never work again.
@@ -241,11 +269,11 @@ func tokenIsGone(res apnsResult) bool {
 // handleInfo tells a PBX's module what the relay offers, before it has a key.
 func (rl *relay) handleInfo(w http.ResponseWriter, r *http.Request) {
 	info := map[string]any{"accounts": rl.store != nil}
-	if !rl.keylessUntil.IsZero() {
-		info["keylessUntil"] = rl.keylessUntil.UTC().Format(dateFormat)
+	if cutoff := rl.cutoff(); !cutoff.IsZero() {
+		info["keylessUntil"] = cutoff.UTC().Format(dateFormat)
 	}
 	if rl.store != nil {
-		p := rl.store.plans[0]
+		p := rl.store.plansNow()[0]
 		info["signupPlan"] = map[string]any{"name": p.name, "phoneLimit": p.phones}
 	}
 	writeJSON(w, http.StatusOK, info)

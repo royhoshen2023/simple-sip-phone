@@ -57,6 +57,26 @@ CREATE INDEX IF NOT EXISTS keys_account ON keys(account);
 CREATE INDEX IF NOT EXISTS links_account ON email_links(account);
 `
 
+// migrations bring a database made by an earlier relay up to date: migrations[i] takes
+// PRAGMA user_version from i to i+1. The schema above is version 0.
+var migrations = []string{
+	// 1: access dates, settings saved in the admin panel, and push counts.
+	`ALTER TABLE accounts ADD COLUMN access_until INTEGER;  -- its last day on its own plan (UTC midnight); NULL: no end
+	ALTER TABLE accounts ADD COLUMN access_warned INTEGER; -- when the email saying it ends went out
+	CREATE TABLE settings (
+		name  TEXT PRIMARY KEY,  -- plans, keyless_until
+		value TEXT NOT NULL
+	);
+	CREATE TABLE push_counts (
+		day       INTEGER NOT NULL, -- days since 1970-01-01, UTC
+		account   INTEGER NOT NULL, -- 0: pushes without a key
+		delivered INTEGER NOT NULL DEFAULT 0,
+		refused   INTEGER NOT NULL DEFAULT 0, -- by the relay: its limits and account rules
+		failed    INTEGER NOT NULL DEFAULT 0, -- by Apple or Google, or they couldn't be reached
+		PRIMARY KEY (day, account)
+	);`,
+}
+
 const (
 	keyPrefix      = "ssr_"
 	phoneActive    = 30 * 24 * time.Hour  // a phone counts toward the plan while seen this recently
@@ -65,12 +85,25 @@ const (
 	confirmWithin  = 14 * 24 * time.Hour  // an unconfirmed account works this long
 	linkValid      = 30 * 24 * time.Hour  // an email link works this long
 	accountUnused  = 365 * 24 * time.Hour // accounts unused this long are deleted
+	accessWarning  = 14 * 24 * time.Hour  // the admin is told this long before an access date ends
+	countsKept     = 90                   // days of push counts
+	oneDay         = 24 * time.Hour
 )
 
 var (
 	errNoAccount = errors.New("no such account")
 	errBadPlan   = errors.New("no such plan")
 )
+
+// planInUseError refuses plans that would drop a plan accounts are on.
+type planInUseError struct {
+	plan     string
+	accounts int
+}
+
+func (e *planInUseError) Error() string {
+	return fmt.Sprintf("%d account(s) use the plan %q: move them to another plan first", e.accounts, e.plan)
+}
 
 // plan is a name from PLANS and how many phones it serves (0: any number).
 type plan struct {
@@ -102,11 +135,16 @@ func parsePlans(s string) ([]plan, error) {
 }
 
 type store struct {
-	db    *sql.DB
-	plans []plan
+	db       *sql.DB
+	envPlans []plan // PLANS, used unless plans were saved in the admin panel
 	// mu serializes the relay's own writes (the admission check counts, then writes); the admin
 	// command runs in another process and waits on SQLite's lock instead.
 	mu sync.Mutex
+
+	// The settings saved in the admin panel, which win over .env's.
+	setMu        sync.RWMutex
+	savedPlans   []plan     // nil: PLANS
+	savedKeyless *time.Time // nil: KEYLESS_UNTIL; zero: no end date
 }
 
 // openStore opens (or creates) dir/relay.db.
@@ -127,13 +165,204 @@ func openStore(dir string, plans []plan) (*store, error) {
 		db.Close()
 		return nil, fmt.Errorf("%s: %w", path, err)
 	}
-	return &store{db: db, plans: plans}, nil
+	if err := migrate(db); err != nil {
+		db.Close()
+		return nil, fmt.Errorf("%s: %w", path, err)
+	}
+	s := &store{db: db, envPlans: plans}
+	if err := s.loadSettings(); err != nil {
+		db.Close()
+		return nil, fmt.Errorf("%s: %w", path, err)
+	}
+	return s, nil
+}
+
+// migrate runs the migrations the database hasn't had, in one transaction. A database from a newer
+// relay is left as it is.
+func migrate(db *sql.DB) error {
+	tx, err := db.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	var version int
+	if err := tx.QueryRow(`PRAGMA user_version`).Scan(&version); err != nil {
+		return err
+	}
+	if version >= len(migrations) {
+		return nil
+	}
+	for ; version < len(migrations); version++ {
+		if _, err := tx.Exec(migrations[version]); err != nil {
+			return fmt.Errorf("updating the database to version %d: %w", version+1, err)
+		}
+	}
+	if _, err := tx.Exec(fmt.Sprintf(`PRAGMA user_version = %d`, version)); err != nil {
+		return err
+	}
+	return tx.Commit()
 }
 
 func (s *store) close() error { return s.db.Close() }
 
+// plansNow are the plans in use: the ones saved in the admin panel, else PLANS. The first is the
+// plan registrations get.
+func (s *store) plansNow() []plan {
+	s.setMu.RLock()
+	defer s.setMu.RUnlock()
+	if s.savedPlans != nil {
+		return s.savedPlans
+	}
+	return s.envPlans
+}
+
+// savedKeylessUntil is the cut-off for pushes without a key saved in the admin panel, if one was.
+func (s *store) savedKeylessUntil() (time.Time, bool) {
+	s.setMu.RLock()
+	defer s.setMu.RUnlock()
+	if s.savedKeyless == nil {
+		return time.Time{}, false
+	}
+	return *s.savedKeyless, true
+}
+
+func (s *store) plansSaved() bool {
+	s.setMu.RLock()
+	defer s.setMu.RUnlock()
+	return s.savedPlans != nil
+}
+
+func (s *store) loadSettings() error {
+	rows, err := s.db.Query(`SELECT name, value FROM settings`)
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	s.setMu.Lock()
+	defer s.setMu.Unlock()
+	s.savedPlans, s.savedKeyless = nil, nil
+	for rows.Next() {
+		var name, value string
+		if err := rows.Scan(&name, &value); err != nil {
+			return err
+		}
+		switch name {
+		case "plans":
+			plans, err := parsePlans(value)
+			if err != nil {
+				return fmt.Errorf("the plans saved in the admin panel: %w", err)
+			}
+			s.savedPlans = plans
+		case "keyless_until":
+			var t time.Time
+			if value != "" {
+				if t, err = time.Parse(dateFormat, value); err != nil {
+					return fmt.Errorf("the cut-off saved in the admin panel: %w", err)
+				}
+			}
+			s.savedKeyless = &t
+		}
+	}
+	return rows.Err()
+}
+
+// savePlans saves the plans (nil: use PLANS again). Plans that accounts are on can't be dropped.
+func (s *store) savePlans(plans []plan) error {
+	next := plans
+	if next == nil {
+		next = s.envPlans
+	}
+	inUse, err := s.plansInUse()
+	if err != nil {
+		return err
+	}
+	for name, n := range inUse {
+		if !hasPlan(next, name) {
+			return &planInUseError{name, n}
+		}
+	}
+	if plans == nil {
+		_, err = s.db.Exec(`DELETE FROM settings WHERE name = 'plans'`)
+	} else {
+		_, err = s.db.Exec(`INSERT INTO settings (name, value) VALUES ('plans', ?)
+			ON CONFLICT (name) DO UPDATE SET value = excluded.value`, planSpec(plans))
+	}
+	if err != nil {
+		return err
+	}
+	s.setMu.Lock()
+	s.savedPlans = plans
+	s.setMu.Unlock()
+	return nil
+}
+
+// saveKeylessUntil saves the cut-off for pushes without a key: a day, or zero for no end date.
+// reset: forget the saved value, and use KEYLESS_UNTIL again.
+func (s *store) saveKeylessUntil(t time.Time, reset bool) error {
+	var err error
+	if reset {
+		_, err = s.db.Exec(`DELETE FROM settings WHERE name = 'keyless_until'`)
+	} else {
+		value := ""
+		if !t.IsZero() {
+			value = t.UTC().Format(dateFormat)
+		}
+		_, err = s.db.Exec(`INSERT INTO settings (name, value) VALUES ('keyless_until', ?)
+			ON CONFLICT (name) DO UPDATE SET value = excluded.value`, value)
+	}
+	if err != nil {
+		return err
+	}
+	s.setMu.Lock()
+	defer s.setMu.Unlock()
+	if reset {
+		s.savedKeyless = nil
+	} else {
+		t := t.UTC()
+		s.savedKeyless = &t
+	}
+	return nil
+}
+
+// plansInUse counts the accounts on each plan (their own plan, whatever their access date).
+func (s *store) plansInUse() (map[string]int, error) {
+	rows, err := s.db.Query(`SELECT plan, COUNT(*) FROM accounts GROUP BY plan`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	inUse := map[string]int{}
+	for rows.Next() {
+		var name string
+		var n int
+		if err := rows.Scan(&name, &n); err != nil {
+			return nil, err
+		}
+		inUse[name] = n
+	}
+	return inUse, rows.Err()
+}
+
+// planSpec writes plans the way PLANS has them, e.g. "free:5,unlimited:0".
+func planSpec(plans []plan) string {
+	parts := make([]string, len(plans))
+	for i, p := range plans {
+		parts[i] = fmt.Sprintf("%s:%d", p.name, p.phones)
+	}
+	return strings.Join(parts, ",")
+}
+
+func hasPlan(plans []plan, name string) bool {
+	for _, p := range plans {
+		if p.name == name {
+			return true
+		}
+	}
+	return false
+}
+
 func (s *store) plan(name string) (plan, bool) {
-	for _, p := range s.plans {
+	for _, p := range s.plansNow() {
 		if p.name == name {
 			return p, true
 		}
@@ -162,7 +391,7 @@ func randomSecret() string {
 // createAccount makes an account on the first plan, with a new key, and the link that confirms its
 // email. It returns the account id, the key and the link's secret.
 func (s *store) createAccount(email, label string, now time.Time) (int64, string, string, error) {
-	return s.createAccountOnPlan(email, label, s.plans[0].name, now)
+	return s.createAccountOnPlan(email, label, s.plansNow()[0].name, now)
 }
 
 func (s *store) createAccountOnPlan(email, label, planName string, now time.Time) (int64, string, string, error) {
@@ -196,23 +425,28 @@ func (s *store) createAccountOnPlan(email, label, planName string, now time.Time
 
 // account is what the relay and the admin command know about an account.
 type account struct {
-	id         int64
-	email      string
-	label      string
-	note       string
-	plan       string
-	created    time.Time
-	confirmed  time.Time // zero until confirmed
-	suspended  bool
-	overSince  time.Time // zero while within the plan
-	warned     time.Time
-	lastUsed   time.Time
-	phones     int // seen in the last 30 days
-	phoneLimit int // 0: any number
+	id           int64
+	email        string
+	label        string
+	note         string
+	plan         string    // the plan in effect: ownPlan, or after its access date, the registration plan
+	ownPlan      string    // the plan it was given
+	accessUntil  time.Time // the last day on ownPlan (UTC midnight); zero: no end
+	accessWarned time.Time
+	planAfter    string // the plan after the access date: the one registrations get
+	afterLimit   int    // its phones (0: any number)
+	created      time.Time
+	confirmed    time.Time // zero until confirmed
+	suspended    bool
+	overSince    time.Time // zero while within the plan
+	warned       time.Time
+	lastUsed     time.Time
+	phones       int // seen in the last 30 days
+	phoneLimit   int // 0: any number
 }
 
 const accountColumns = `a.id, a.email, a.label, a.note, a.plan, a.created, a.confirmed, a.suspended, a.over_since, a.warned, a.last_used,
-	(SELECT COUNT(*) FROM phones p WHERE p.account = a.id AND p.last_seen > ?)`
+	a.access_until, a.access_warned, (SELECT COUNT(*) FROM phones p WHERE p.account = a.id AND p.last_seen > ?)`
 
 func unix(v sql.NullInt64) time.Time {
 	if !v.Valid {
@@ -221,19 +455,45 @@ func unix(v sql.NullInt64) time.Time {
 	return time.Unix(v.Int64, 0)
 }
 
-func (s *store) scanAccount(row interface{ Scan(...any) error }) (*account, error) {
+func (s *store) scanAccount(row interface{ Scan(...any) error }, now time.Time) (*account, error) {
 	var a account
 	var created int64
-	var confirmed, over, warned, used sql.NullInt64
-	if err := row.Scan(&a.id, &a.email, &a.label, &a.note, &a.plan, &created, &confirmed, &a.suspended, &over, &warned, &used, &a.phones); err != nil {
+	var confirmed, over, warned, used, until, accessWarned sql.NullInt64
+	if err := row.Scan(&a.id, &a.email, &a.label, &a.note, &a.ownPlan, &created, &confirmed, &a.suspended, &over, &warned, &used,
+		&until, &accessWarned, &a.phones); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return nil, errNoAccount
 		}
 		return nil, err
 	}
 	a.created, a.confirmed, a.overSince, a.warned, a.lastUsed = time.Unix(created, 0), unix(confirmed), unix(over), unix(warned), unix(used)
+	a.accessUntil, a.accessWarned = unix(until).UTC(), unix(accessWarned)
+	a.plan = s.planInEffect(a.ownPlan, a.accessUntil, now)
 	a.phoneLimit = s.phonesOf(a.plan)
+	after := s.plansNow()[0]
+	a.planAfter, a.afterLimit = after.name, after.phones
 	return &a, nil
+}
+
+// accessEnd is when an access date runs out: the end of its last day.
+func accessEnd(until time.Time) time.Time { return until.Add(oneDay) }
+
+// planInEffect is the plan an account's pushes use: its own, until the end of its access date, then
+// the plan registrations get.
+func (s *store) planInEffect(own string, until, now time.Time) string {
+	if !until.IsZero() && !now.Before(accessEnd(until)) {
+		return s.plansNow()[0].name
+	}
+	return own
+}
+
+// accessEnding is true while an account's access date ends within 14 days and changes its plan.
+func (a *account) accessEnding(now time.Time) bool {
+	if a.accessUntil.IsZero() || a.ownPlan == a.planAfter {
+		return false
+	}
+	end := accessEnd(a.accessUntil)
+	return now.Before(end) && !now.Before(end.Add(-accessWarning))
 }
 
 // accountByKey finds the account a key belongs to, or errNoAccount.
@@ -242,11 +502,11 @@ func (s *store) accountByKey(key string, now time.Time) (*account, error) {
 		return nil, errNoAccount
 	}
 	return s.scanAccount(s.db.QueryRow(`SELECT `+accountColumns+` FROM accounts a JOIN keys k ON k.account = a.id WHERE k.hash = ?`,
-		now.Add(-phoneActive).Unix(), hash(key)))
+		now.Add(-phoneActive).Unix(), hash(key)), now)
 }
 
 func (s *store) accountByID(id int64, now time.Time) (*account, error) {
-	return s.scanAccount(s.db.QueryRow(`SELECT `+accountColumns+` FROM accounts a WHERE a.id = ?`, now.Add(-phoneActive).Unix(), id))
+	return s.scanAccount(s.db.QueryRow(`SELECT `+accountColumns+` FROM accounts a WHERE a.id = ?`, now.Add(-phoneActive).Unix(), id), now)
 }
 
 func (s *store) accounts(now time.Time) ([]*account, error) {
@@ -257,7 +517,7 @@ func (s *store) accounts(now time.Time) ([]*account, error) {
 	defer rows.Close()
 	var list []*account
 	for rows.Next() {
-		a, err := s.scanAccount(rows)
+		a, err := s.scanAccount(rows, now)
 		if err != nil {
 			return nil, err
 		}
@@ -474,7 +734,56 @@ func (s *store) setSuspended(id int64, suspended bool) error {
 }
 
 func (s *store) deleteAccount(id int64) error {
-	return s.update(id, `DELETE FROM accounts WHERE id = ?`)
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	tx, err := s.db.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	res, err := tx.Exec(`DELETE FROM accounts WHERE id = ?`, id)
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return errNoAccount
+	}
+	if _, err := tx.Exec(`DELETE FROM push_counts WHERE account = ?`, id); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
+// setAccessUntil sets an account's last day on its own plan (zero: no end). A new date gets its own
+// reminder email.
+func (s *store) setAccessUntil(id int64, until time.Time) error {
+	var v any
+	if !until.IsZero() {
+		y, m, d := until.UTC().Date()
+		v = time.Date(y, m, d, 0, 0, 0, 0, time.UTC).Unix()
+	}
+	return s.update(id, `UPDATE accounts SET access_until = ?, access_warned = NULL WHERE id = ?`, v)
+}
+
+func (s *store) markAccessWarned(id int64, now time.Time) error {
+	_, err := s.db.Exec(`UPDATE accounts SET access_warned = ? WHERE id = ?`, now.Unix(), id)
+	return err
+}
+
+// accessReminders are the confirmed accounts whose access date ends within 14 days, changing their
+// plan, and whose admin hasn't been told yet.
+func (s *store) accessReminders(now time.Time) ([]*account, error) {
+	list, err := s.accounts(now)
+	if err != nil {
+		return nil, err
+	}
+	var due []*account
+	for _, a := range list {
+		if a.accessEnding(now) && a.accessWarned.IsZero() && !a.confirmed.IsZero() && !a.suspended {
+			due = append(due, a)
+		}
+	}
+	return due, nil
 }
 
 // phoneRecord is one phone of an account, for the admin command.
@@ -514,11 +823,118 @@ func (s *store) tidy(now time.Time) error {
 	}{
 		{`DELETE FROM phones WHERE last_seen < ?`, now.Add(-phoneForgotten).Unix()},
 		{`DELETE FROM email_links WHERE created < ?`, now.Add(-linkValid).Unix()},
-		{`DELETE FROM accounts WHERE COALESCE(last_used, created) < ?`, now.Add(-accountUnused).Unix()},
+		// An account with access still to come stays, however long it's unused.
+		{`DELETE FROM accounts WHERE MAX(COALESCE(last_used, created), COALESCE(access_until, 0)) < ?`, now.Add(-accountUnused).Unix()},
+		{`DELETE FROM push_counts WHERE day < ?`, dayNumber(now) - countsKept},
 	} {
 		if _, err := s.db.Exec(q.sql, q.arg); err != nil {
 			return err
 		}
 	}
 	return nil
+}
+
+// outcome is how a push ended, for the counts.
+type outcome int
+
+const (
+	delivered outcome = iota // Apple or Google accepted it
+	refused                  // the relay refused it: its limits, a bad key, the account's rules
+	failed                   // Apple or Google refused it, or couldn't be reached
+)
+
+func dayNumber(t time.Time) int64 { return t.Unix() / 86400 }
+
+// countPush adds one push to its day's counts. account 0: a push without a key.
+func (s *store) countPush(account int64, o outcome, now time.Time) error {
+	col := [...]string{"delivered", "refused", "failed"}[o]
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	_, err := s.db.Exec(`INSERT INTO push_counts (day, account, `+col+`) VALUES (?, ?, 1)
+		ON CONFLICT (day, account) DO UPDATE SET `+col+` = `+col+` + 1`, dayNumber(now), account)
+	return err
+}
+
+// dayCount is one day's pushes.
+type dayCount struct {
+	day                        time.Time
+	delivered, refused, failed int
+}
+
+func (c dayCount) total() int { return c.delivered + c.refused + c.failed }
+
+// pushDays are the last days' counts, oldest first, one per day. account: one account, 0 the pushes
+// without a key, or -1 all of them.
+func (s *store) pushDays(account int64, days int, now time.Time) ([]dayCount, error) {
+	today := dayNumber(now)
+	first := today - int64(days) + 1
+	q := `SELECT day, SUM(delivered), SUM(refused), SUM(failed) FROM push_counts WHERE day >= ?`
+	args := []any{first}
+	if account >= 0 {
+		q += ` AND account = ?`
+		args = append(args, account)
+	}
+	rows, err := s.db.Query(q+` GROUP BY day`, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	byDay := map[int64]dayCount{}
+	for rows.Next() {
+		var d int64
+		var c dayCount
+		if err := rows.Scan(&d, &c.delivered, &c.refused, &c.failed); err != nil {
+			return nil, err
+		}
+		byDay[d] = c
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	list := make([]dayCount, 0, days)
+	for d := first; d <= today; d++ {
+		c := byDay[d]
+		c.day = time.Unix(d*86400, 0).UTC()
+		list = append(list, c)
+	}
+	return list, nil
+}
+
+// pushesByAccount are each account's pushes over the last days (all outcomes).
+func (s *store) pushesByAccount(days int, now time.Time) (map[int64]dayCount, error) {
+	rows, err := s.db.Query(`SELECT account, SUM(delivered), SUM(refused), SUM(failed) FROM push_counts WHERE day > ? GROUP BY account`,
+		dayNumber(now)-int64(days))
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[int64]dayCount{}
+	for rows.Next() {
+		var id int64
+		var c dayCount
+		if err := rows.Scan(&id, &c.delivered, &c.refused, &c.failed); err != nil {
+			return nil, err
+		}
+		out[id] = c
+	}
+	return out, rows.Err()
+}
+
+// phonesByProvider counts the phones seen in the last 30 days, by apns, apns.dev and fcm.
+func (s *store) phonesByProvider(now time.Time) (map[string]int, error) {
+	rows, err := s.db.Query(`SELECT provider, COUNT(*) FROM phones WHERE last_seen > ? GROUP BY provider`, now.Add(-phoneActive).Unix())
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[string]int{}
+	for rows.Next() {
+		var provider string
+		var n int
+		if err := rows.Scan(&provider, &n); err != nil {
+			return nil, err
+		}
+		out[provider] = n
+	}
+	return out, rows.Err()
 }

@@ -162,7 +162,7 @@ func (rl *relay) handleRegister(w http.ResponseWriter, r *http.Request) {
 	}
 	subject, body := confirmEmail(label, rl.confirmURL(r, link))
 	sending := rl.sendMail(email, subject, body, nil)
-	p := rl.store.plans[0]
+	p := rl.store.plansNow()[0]
 	rl.log.Printf("account=%d registered plan=%s email=%t", id, p.name, sending)
 	writeJSON(w, http.StatusCreated, map[string]any{
 		"account": id, "key": key, "plan": p.name, "phoneLimit": p.phones, "emailSending": sending,
@@ -292,15 +292,67 @@ func accountNotices(a *account, now time.Time, emails bool) []string {
 				a.phones, a.plan, a.phoneLimit, a.phoneLimit))
 		}
 	}
+	if a.accessEnding(now) {
+		notices = append(notices, fmt.Sprintf("Relay access on the %s plan ends on %s: from %s the %s plan applies, which covers %s.",
+			a.ownPlan, a.accessUntil.Format(dateFormat), accessEnd(a.accessUntil).Format(dateFormat), a.planAfter, phonesWord(a.afterLimit)))
+	}
 	return notices
 }
 
+// phonesWord is a plan's phones in words: "5 phones", or "any number of phones".
+func phonesWord(limit int) string {
+	switch limit {
+	case 0:
+		return "any number of phones"
+	case 1:
+		return "1 phone"
+	}
+	return fmt.Sprintf("%d phones", limit)
+}
+
+// remindAccessEnding emails the admins whose access date ends within 14 days, once each. The hourly
+// job runs it, so the email goes out even when the PBX has no calls.
+func (rl *relay) remindAccessEnding() {
+	if rl.store == nil || rl.mail == nil {
+		return
+	}
+	now := rl.clock()
+	due, err := rl.store.accessReminders(now)
+	if err != nil {
+		rl.log.Printf("accounts: finding access dates that end failed: %v", err)
+		return
+	}
+	for _, a := range due {
+		// Marked first, so a slow send can't make a second one. If it fails, the module's page still
+		// shows the notice.
+		if err := rl.store.markAccessWarned(a.id, now); err != nil {
+			rl.log.Printf("account=%d access reminder failed: %v", a.id, err)
+			continue
+		}
+		subject, body := accessEndingEmail(a)
+		rl.sendMail(a.email, subject, body, nil)
+		rl.log.Printf("account=%d access ends %s: reminder emailed", a.id, a.accessUntil.Format(dateFormat))
+	}
+}
+
+// cutoff is the day pushes without a key stop working (zero: no end date): the one saved in the
+// admin panel, else KEYLESS_UNTIL.
+func (rl *relay) cutoff() time.Time {
+	if rl.store != nil {
+		if t, ok := rl.store.savedKeylessUntil(); ok {
+			return t
+		}
+	}
+	return rl.keylessUntil
+}
+
 func (rl *relay) keylessNotice() string {
-	if rl.keylessUntil.IsZero() {
+	cutoff := rl.cutoff()
+	if cutoff.IsZero() {
 		return ""
 	}
 	return fmt.Sprintf("This PBX isn't registered with the SipPhone push relay: from %s it can't wake phones. Register it on the module's page (module 1.14 or later).",
-		rl.keylessUntil.UTC().Format(dateFormat))
+		cutoff.UTC().Format(dateFormat))
 }
 
 func (rl *relay) handleAccount(w http.ResponseWriter, r *http.Request, a *account) {
@@ -320,6 +372,10 @@ func (rl *relay) handleAccount(w http.ResponseWriter, r *http.Request, a *accoun
 	}
 	if !a.overSince.IsZero() {
 		out["graceUntil"] = a.overSince.Add(overLimitGrace).UTC().Format(dateFormat)
+	}
+	if !a.accessUntil.IsZero() {
+		out["accessUntil"] = a.accessUntil.Format(dateFormat)
+		out["planAfter"] = a.planAfter
 	}
 	writeJSON(w, http.StatusOK, out)
 }
@@ -383,11 +439,12 @@ func (rl *relay) handleDelete(w http.ResponseWriter, r *http.Request, a *account
 func (rl *relay) checkPush(w http.ResponseWriter, a *account, token, provider string) (int, string) {
 	now := rl.clock()
 	if a == nil {
-		if rl.keylessUntil.IsZero() {
+		cutoff := rl.cutoff()
+		if cutoff.IsZero() {
 			return 0, ""
 		}
 		w.Header().Set("relay-notice", rl.keylessNotice())
-		if !now.Before(rl.keylessUntil) {
+		if !now.Before(cutoff) {
 			return http.StatusUnauthorized, "KeyRequired"
 		}
 		return 0, ""
