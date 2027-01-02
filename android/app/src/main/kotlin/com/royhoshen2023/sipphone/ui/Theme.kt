@@ -17,6 +17,10 @@ private val Brand = Color(0xFF2442B8)
 val CallGreen = Color(0xFF1F8C3D)
 val CallRed = Color(0xFFD93025)
 val HoldOrange = Color(0xFFE8710A)
+/** Do Not Disturb, on the Keypad and the Extensions tab (the iPhone app's purple). */
+val DndPurple = Color(0xFFAF52DE)
+/** An extension the PBX couldn't report on. */
+val ProblemYellow = Color(0xFFF2C200)
 
 /** Material You colours from the wallpaper on Android 12 and later; the app icon's blue before that. */
 @Composable

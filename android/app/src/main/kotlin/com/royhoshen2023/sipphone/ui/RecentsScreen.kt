@@ -1,5 +1,6 @@
 package com.royhoshen2023.sipphone.ui
 
+import com.royhoshen2023.sipphone.pbx.Presence
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
@@ -111,7 +112,7 @@ fun RecentsScreen(
 private fun RecentRow(record: CallRecord, canCall: Boolean, onCall: () -> Unit, onDelete: () -> Unit) {
     var menu by remember { mutableStateOf(false) }
     val missedColor = MaterialTheme.colorScheme.error
-    val name = record.knownName
+    val name = record.displayName(Presence::name)
     Box {
         Row(
             Modifier
@@ -144,7 +145,7 @@ private fun RecentRow(record: CallRecord, canCall: Boolean, onCall: () -> Unit, 
                     color = if (record.isMissed) missedColor else MaterialTheme.colorScheme.onSurface,
                     maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
-                Text(record.detailText(), style = MaterialTheme.typography.bodySmall,
+                Text(record.detailText(name), style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             Text(record.whenText(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)

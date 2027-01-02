@@ -140,7 +140,7 @@ fun AccountScreen(state: SipState, settings: AccountSettings, modifier: Modifier
             }
         }
 
-        Button(onClick = { SipManager.register() }, enabled = settings.trimmed().isComplete, modifier = Modifier.fillMaxWidth()) {
+        Button(onClick = { SipManager.saveAndRegister() }, enabled = settings.trimmed().isComplete, modifier = Modifier.fillMaxWidth()) {
             Text("Save & register")
         }
         TextButton(

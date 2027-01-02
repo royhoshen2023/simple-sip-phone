@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
@@ -33,7 +34,9 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -44,12 +47,21 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.runtime.LaunchedEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.royhoshen2023.sipphone.AppNavigation
+import com.royhoshen2023.sipphone.pbx.ExtensionPresence
+import com.royhoshen2023.sipphone.pbx.Presence
+import com.royhoshen2023.sipphone.pbx.PresenceState
+import com.royhoshen2023.sipphone.pbx.WatchedExtension
 import com.royhoshen2023.sipphone.sip.SipManager
 import com.royhoshen2023.sipphone.sip.SipState
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun KeypadScreen(state: SipState, modifier: Modifier = Modifier, initialNumber: String = "") {
+fun KeypadScreen(
+    state: SipState,
+    modifier: Modifier = Modifier,
+    initialNumber: String = "",
+    presence: PresenceState = Presence.state.collectAsStateWithLifecycle().value,
+) {
     var number by rememberSaveable { mutableStateOf(initialNumber) }
     // A number to call from elsewhere (Call back when the account wasn't registered in time).
     val requested by AppNavigation.keypadNumber.collectAsStateWithLifecycle()
@@ -97,7 +109,11 @@ fun KeypadScreen(state: SipState, modifier: Modifier = Modifier, initialNumber: 
             modifier = Modifier.fillMaxWidth().height(60.dp).padding(horizontal = 24.dp).semantics { contentDescription = "Number" },
         )
 
-        Spacer(Modifier.height(24.dp))
+        // The same height with or without a match, so the keypad doesn't move.
+        Box(Modifier.fillMaxWidth().height(24.dp).padding(horizontal = 24.dp), contentAlignment = Alignment.Center) {
+            WatchedExtension.matching(presence.watched, number)?.let { MatchedExtension(it, presence.live[it.number]) }
+        }
+        Spacer(Modifier.height(12.dp))
         KeypadGrid { number += it }
 
         // Call button, with delete to its right once something is typed.
@@ -136,6 +152,25 @@ fun KeypadScreen(state: SipState, modifier: Modifier = Modifier, initialNumber: 
                     tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(26.dp))
             }
         }
+    }
+}
+
+/** The PBX extension the typed number belongs to, with its live status, as on the Extensions tab. */
+@Composable
+private fun MatchedExtension(ext: WatchedExtension, live: ExtensionPresence?) {
+    val status = ext.statusText(live)
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.clearAndSetSemantics { contentDescription = if (ext.name.isEmpty()) status else "${ext.name}, $status" },
+    ) {
+        StatusDot(ext.tone(live), 8)
+        Spacer(Modifier.width(6.dp))
+        if (ext.name.isNotEmpty()) {
+            Text(ext.name, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false))
+            Text(" · ", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Text(status, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
     }
 }
 

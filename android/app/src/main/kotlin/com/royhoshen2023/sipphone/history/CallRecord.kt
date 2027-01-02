@@ -34,10 +34,16 @@ data class CallRecord(
     /** The caller's name, or "" when the call carried none (or only the number). */
     val knownName: String get() = if (name.isNotEmpty() && name != number) name else ""
 
-    /** "203 · Missed", "1:05", ... The number is included when a name is shown above it. */
-    fun detailText(): String {
+    /**
+     * The name to show: the one the call carried, else the PBX's name for the number (from its extension
+     * list, [pbxName]), else "" (as the iPhone app's CallRecord.knownName).
+     */
+    fun displayName(pbxName: (String) -> String): String = knownName.ifEmpty { pbxName(number).takeIf { it != number } ?: "" }
+
+    /** "203 · Missed", "1:05", ... The number is included when a name ([name]) is shown above it. */
+    fun detailText(name: String = knownName): String {
         val parts = mutableListOf<String>()
-        if (knownName.isNotEmpty()) parts += number
+        if (name.isNotEmpty()) parts += number
         parts += when (outcome) {
             Outcome.ANSWERED -> durationText(duration)
             Outcome.MISSED -> "Missed"

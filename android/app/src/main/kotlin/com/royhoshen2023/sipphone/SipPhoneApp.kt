@@ -1,5 +1,7 @@
 package com.royhoshen2023.sipphone
 
+import com.royhoshen2023.sipphone.pbx.Presence
+import com.royhoshen2023.sipphone.pbx.PresenceViewer
 import android.app.Application
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
@@ -20,9 +22,13 @@ class SipPhoneApp : Application() {
         ProcessLifecycleOwner.get().lifecycle.addObserver(object : DefaultLifecycleObserver {
             private var first = true
             override fun onStart(owner: LifecycleOwner) {
+                Presence.setShown(PresenceViewer.PHONE, true)
                 if (first) first = false else SipManager.appBecameActive()
             }
-            override fun onStop(owner: LifecycleOwner) = SipManager.appWentToBackground()
+            override fun onStop(owner: LifecycleOwner) {
+                Presence.setShown(PresenceViewer.PHONE, false)
+                SipManager.appWentToBackground()
+            }
         })
     }
 }

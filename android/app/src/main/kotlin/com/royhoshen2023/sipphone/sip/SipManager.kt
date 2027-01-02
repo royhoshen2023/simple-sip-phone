@@ -4,11 +4,14 @@ import android.content.Context
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
+import androidx.core.content.edit
 import com.royhoshen2023.sipphone.AppNavigation
 import com.royhoshen2023.sipphone.AppTab
 import com.royhoshen2023.sipphone.BuildConfig
 import com.royhoshen2023.sipphone.history.CallHistory
 import com.royhoshen2023.sipphone.history.CallRecord
+import com.royhoshen2023.sipphone.pbx.Pbx
+import com.royhoshen2023.sipphone.pbx.Presence
 import com.royhoshen2023.sipphone.push.PushContent
 import com.royhoshen2023.sipphone.push.PushRegistration
 import com.royhoshen2023.sipphone.push.PushService
@@ -19,6 +22,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import org.linphone.core.Account
+import org.linphone.core.Address
 import org.linphone.core.AudioDevice
 import org.linphone.core.Call
 import org.linphone.core.Core
@@ -144,6 +148,7 @@ object SipManager {
         store = AccountStore(context)
         rejectedPassword = RejectedPassword(context)
         _settings.value = store.load()
+        Pbx.start(context)
 
         val factory = Factory.instance()
         factory.enableLogcatLogs(true)
@@ -184,6 +189,7 @@ object SipManager {
             override fun onAudioDevicesListUpdated(core: Core) = refreshAudioRoutes()
             override fun onAudioDeviceChanged(core: Core, audioDevice: AudioDevice) = refreshAudioRoutes()
         })
+        Presence.start(context, core)   // extension status for the Extensions tab
         core.start()
 
         pushToken = context.getSharedPreferences("push", Context.MODE_PRIVATE).getString("token", null)
@@ -261,8 +267,20 @@ object SipManager {
         _pendingSetup.value = null
         if (link.password.isEmpty()) return
         AppLog.log("SipPhone: registering ${link.username}@${link.server} from a setup link")
+        saveAndRegister()
+    }
+
+    /**
+     * Save & register on the Account tab, or a setup link: as [register], and the PBX's web address and
+     * certificates are found again, so a PBX whose certificate was replaced works again.
+     */
+    fun saveAndRegister() {
+        Pbx.forget()
         register()
     }
+
+    /** Whether the PBX rejected these credentials last time (the module's calls then wait too). */
+    fun passwordWasRejected(s: AccountSettings): Boolean = ::rejectedPassword.isInitialized && rejectedPassword.matches(s)
 
     fun register() {
         val s = _settings.value.trimmed()
@@ -275,6 +293,13 @@ object SipManager {
         stopWhenCallsEnd = false
         registeredSettings = s
         unregister(removeOnly = true)
+
+        // Another extension or PBX: the old extension list doesn't belong to it.
+        val identity = "${s.username}@${s.domain}".lowercase()
+        val prefs = context.getSharedPreferences("account", Context.MODE_PRIVATE)
+        val last = prefs.getString(LAST_IDENTITY, null)
+        if (last != null && last != identity) Presence.accountRemoved(clearList = true)
+        prefs.edit { putString(LAST_IDENTITY, identity) }
 
         try {
             val factory = Factory.instance()
@@ -308,6 +333,8 @@ object SipManager {
     }
 
     fun unregister(removeOnly: Boolean = false) {
+        // Stop status subscriptions before the credentials go; Unregister also forgets the extension list.
+        Presence.accountRemoved(clearList = !removeOnly)
         for (account in core.accountList) {
             if (!removeOnly) {
                 account.params.clone().let {
@@ -768,8 +795,8 @@ object SipManager {
 
     private fun handle(call: Call, state: Call.State, message: String) {
         val address = call.remoteAddress
-        val remote = address.displayName?.takeIf { it.isNotEmpty() } ?: address.username?.takeIf { it.isNotEmpty() }
-            ?: address.asStringUriOnly() ?: "Unknown"
+        val remote = address.displayName?.takeIf { it.isNotEmpty() } ?: pbxName(address)
+            ?: address.username?.takeIf { it.isNotEmpty() } ?: address.asStringUriOnly() ?: "Unknown"
         AppLog.log("SipPhone: call state -> $state ($message) dir=${call.dir} reason=${call.reason} id=${call.id}")
         if (call.id in turnedAway) {
             if (state == Call.State.Released) {
@@ -846,6 +873,16 @@ object SipManager {
         }
     }
 
+    /**
+     * For calls through the PBX without a name (those this phone makes), the extension's name from the PBX's
+     * list, as on the iPhone. Direct calls to an IP phone keep their address.
+     */
+    private fun pbxName(address: Address): String? {
+        val number = address.username?.takeIf { it.isNotEmpty() } ?: return null
+        if (!address.domain.equals(_settings.value.host, ignoreCase = true)) return null
+        return Presence.name(number).takeIf { it.isNotEmpty() }
+    }
+
     /** Puts a finished call in Recents, with the outcome the iPhone app would show (see CallRecord.outcome). */
     private fun record(call: Call) {
         val log = call.callLog
@@ -888,4 +925,7 @@ object SipManager {
 
     /** How long a call shown from a push waits for its INVITE, in ms, as on the iPhone. */
     private const val INVITE_WAIT = 25_000L
+
+    /** The account last registered, to tell when it's another one (the iPhone app's sip.lastRegisteredIdentity). */
+    private const val LAST_IDENTITY = "lastRegisteredIdentity"
 }

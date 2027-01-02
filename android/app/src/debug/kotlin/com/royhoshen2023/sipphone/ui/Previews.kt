@@ -18,6 +18,9 @@ import com.royhoshen2023.sipphone.history.CallRecord
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.tooling.preview.Preview
+import com.royhoshen2023.sipphone.pbx.ExtensionPresence
+import com.royhoshen2023.sipphone.pbx.PresenceState
+import com.royhoshen2023.sipphone.pbx.WatchedExtension
 import com.royhoshen2023.sipphone.sip.AccountSettings
 import com.royhoshen2023.sipphone.sip.AudioRoute
 import com.royhoshen2023.sipphone.sip.CallPhase
@@ -135,3 +138,51 @@ fun IconPreview() = Box(Modifier.size(200.dp).clip(CircleShape)) {
     Image(painterResource(R.drawable.ic_launcher_background), null, Modifier.size(200.dp))
     Image(painterResource(R.drawable.ic_launcher_foreground), null, Modifier.size(200.dp))
 }
+
+/** A PBX's extensions with made-up names, as the Extensions tab and the Keypad show them. */
+internal val demoPresence = PresenceState(
+    watched = listOf(
+        WatchedExtension("201", "Noa Shapiro", "Available"),
+        WatchedExtension("202", "Front desk", "Available"),
+        WatchedExtension("203", "Dana Levi", "Available", dnd = true),
+        WatchedExtension("204", "Workshop", "Available"),
+        WatchedExtension("205", "Reception", "Available"),
+        WatchedExtension("206", "", "Unavailable"),
+        WatchedExtension("207", "Warehouse", "Available"),
+        WatchedExtension("208", "Accounting", "Available"),
+        WatchedExtension("209", "Meeting room with a very long name on the PBX", "Available"),
+        WatchedExtension("210", "Old fax", "Disabled"),
+    ),
+    live = mapOf(
+        "201" to ExtensionPresence.Available, "202" to ExtensionPresence.OnCall, "203" to ExtensionPresence.OnCall,
+        "204" to ExtensionPresence.Ringing, "205" to ExtensionPresence.OnHold, "206" to ExtensionPresence.Offline,
+        "207" to ExtensionPresence.Failed("Error 503"), "208" to ExtensionPresence.Waiting,
+    ),
+    isActive = true,
+)
+
+@Preview(name = "Extensions", widthDp = 393, heightDp = 780, showBackground = true)
+@Preview(name = "Extensions, dark", widthDp = 393, heightDp = 780, showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+fun ExtensionsPreview() = Screen {
+    ExtensionsScreen(demoPresence, me = "201", isRegistered = true, hasAccount = true, onCall = {}, refresh = {})
+}
+
+@Preview(name = "Extensions, not registered", widthDp = 393, heightDp = 500, showBackground = true)
+@Composable
+fun ExtensionsOfflinePreview() = Screen {
+    ExtensionsScreen(demoPresence.copy(isActive = false, directoryError = "The PBX rejected your extension or SIP password."),
+        me = "201", isRegistered = false, hasAccount = true, onCall = {}, refresh = {})
+}
+
+@Preview(name = "Extensions, no module", widthDp = 393, heightDp = 500, showBackground = true)
+@Composable
+fun ExtensionsEmptyPreview() = Screen {
+    ExtensionsScreen(PresenceState(isActive = true, directoryError = com.royhoshen2023.sipphone.pbx.PbxError.ModuleMissing().message),
+        me = "201", isRegistered = true, hasAccount = true, onCall = {}, refresh = {})
+}
+
+@Preview(name = "Keypad, an extension typed", widthDp = 393, heightDp = 780, showBackground = true)
+@Preview(name = "Keypad, an extension typed, dark", widthDp = 393, heightDp = 780, showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+fun KeypadMatchPreview() = Screen { KeypadScreen(registered, initialNumber = "209", presence = demoPresence) }

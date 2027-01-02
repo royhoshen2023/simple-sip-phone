@@ -1,5 +1,6 @@
 package com.royhoshen2023.sipphone.notify
 
+import com.royhoshen2023.sipphone.pbx.Presence
 import android.Manifest
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -37,7 +38,7 @@ object MissedCalls {
     fun notify(context: Context, record: CallRecord, unseen: Int) {
         if (ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return
         val id = notificationId(record)
-        val name = record.knownName
+        val name = record.displayName(Presence::name)
         val open = PendingIntent.getActivity(
             context, id * 2,
             Intent(context, MainActivity::class.java).putExtra(EXTRA_OPEN_RECENTS, true),

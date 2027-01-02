@@ -15,7 +15,9 @@ import com.royhoshen2023.sipphone.AppNavigation
 import com.royhoshen2023.sipphone.AppTab
 import com.royhoshen2023.sipphone.history.CallHistory
 import com.royhoshen2023.sipphone.ui.icons.Dialpad
+import com.royhoshen2023.sipphone.ui.icons.Groups
 import com.royhoshen2023.sipphone.ui.icons.History
+import com.royhoshen2023.sipphone.pbx.Presence
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
@@ -42,12 +44,14 @@ import com.royhoshen2023.sipphone.sip.SipManager
 private val AppTab.label get() = when (this) {
     AppTab.KEYPAD -> "Keypad"
     AppTab.RECENTS -> "Recents"
+    AppTab.EXTENSIONS -> "Extensions"
     AppTab.ACCOUNT -> "Account"
 }
 
 private val AppTab.icon get() = when (this) {
     AppTab.KEYPAD -> Icons.Filled.Dialpad
     AppTab.RECENTS -> Icons.Filled.History
+    AppTab.EXTENSIONS -> Icons.Filled.Groups
     AppTab.ACCOUNT -> Icons.Filled.AccountCircle
 }
 
@@ -60,6 +64,7 @@ fun MainScreen() {
     val records by CallHistory.records.collectAsStateWithLifecycle()
     val unseenMissed by CallHistory.unseenMissed.collectAsStateWithLifecycle()
     val requestedTab by AppNavigation.tab.collectAsStateWithLifecycle()
+    val presence by Presence.state.collectAsStateWithLifecycle()
     var tab by rememberSaveable { mutableStateOf(if (settings.isComplete) AppTab.KEYPAD else AppTab.ACCOUNT) }
     AskForCallPermissions()
     LaunchedEffect(requestedTab) {
@@ -84,6 +89,10 @@ fun MainScreen() {
                 records, canCall = state.isRegistered,
                 onCall = SipManager::dial, onDelete = CallHistory::delete, onClear = CallHistory::clear,
                 modifier = Modifier.padding(padding),
+            )
+            AppTab.EXTENSIONS -> ExtensionsScreen(
+                presence, me = settings.username, isRegistered = state.isRegistered, hasAccount = settings.isComplete,
+                onCall = SipManager::dial, refresh = Presence::refreshDirectory, modifier = Modifier.padding(padding),
             )
             AppTab.ACCOUNT -> AccountScreen(state, settings, Modifier.padding(padding))
         }
