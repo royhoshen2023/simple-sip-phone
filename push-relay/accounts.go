@@ -171,11 +171,13 @@ func (rl *relay) handleRegister(w http.ResponseWriter, r *http.Request) {
 }
 
 // confirmPage is the page the emailed link opens. Opening it confirms nothing: mail scanners open
-// every link in an email. Its button does, with a POST.
+// every link in an email. Its button does, with a POST. Cloudflare, in front of the relay, would
+// swap the email address in the text for "[email protected]" and a script to decode it, which the
+// page's policy blocks: no-transform and the email_off comments keep it out.
 func confirmPage(w http.ResponseWriter, status int, title, text, secret string) {
 	w.Header().Set("content-type", "text/html; charset=utf-8")
 	w.Header().Set("content-security-policy", "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'")
-	w.Header().Set("cache-control", "no-store")
+	w.Header().Set("cache-control", "no-store, no-transform")
 	w.Header().Set("referrer-policy", "no-referrer")
 	w.WriteHeader(status)
 	form := ""
@@ -186,7 +188,7 @@ func confirmPage(w http.ResponseWriter, status int, title, text, secret string) 
 	fmt.Fprintf(w, `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>%s</title><style>body{font:17px/1.5 system-ui,sans-serif;max-width:32em;margin:12vh auto;padding:0 1.2em;color:#1c1c1e}
 h1{font-size:1.4em}button{font:inherit;padding:.5em 1.4em;border:0;border-radius:.5em;background:#007aff;color:#fff;cursor:pointer}</style></head>
-<body><h1>%s</h1><p>%s</p>%s<p><a href="https://www.simplesipphone.app/">Simple Sip Phone</a></p></body></html>`,
+<body><h1>%s</h1><p><!--email_off-->%s<!--/email_off--></p>%s<p><a href="https://www.simplesipphone.app/">Simple Sip Phone</a></p></body></html>`,
 		html.EscapeString(title), html.EscapeString(title), html.EscapeString(text), form)
 }
 

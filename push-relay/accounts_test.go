@@ -228,6 +228,11 @@ func TestRegisterConfirmAndPush(t *testing.T) {
 	if opened.status != 200 || !strings.Contains(opened.raw, "Confirm your email") {
 		t.Fatalf("link page: %d %s", opened.status, opened.raw)
 	}
+	// Cloudflare would hide the address behind a script the page can't run.
+	if !strings.Contains(opened.raw, "<!--email_off-->Confirm admin@example.com ") ||
+		!strings.Contains(opened.header.Get("cache-control"), "no-transform") {
+		t.Errorf("the address isn't kept from Cloudflare's obfuscation: %q %s", opened.header.Get("cache-control"), opened.raw)
+	}
 	if a := h.call(http.MethodGet, "/v1/account", key, ""); a.body["confirmed"] != false {
 		t.Fatal("opening the link confirmed the account")
 	}
