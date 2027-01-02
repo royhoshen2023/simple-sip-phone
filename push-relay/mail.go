@@ -133,20 +133,25 @@ https://www.simplesipphone.app/
 `, pbx, link)
 }
 
-func overLimitEmail(a *account, graceUntil time.Time) (string, string) {
+// overLimitEmail warns that a PBX has more phones than its plan. billingLink, if not "", opens its
+// plans page.
+func overLimitEmail(a *account, graceUntil time.Time, billingLink string) (string, string) {
 	pbx := "Your PBX"
 	if a.label != "" {
 		pbx = "The PBX \"" + a.label + "\""
+	}
+	larger := "ask\nfor a larger plan: https://www.simplesipphone.app/support/"
+	if billingLink != "" {
+		larger = "choose\na larger plan (this link works for 14 days):\n\n" + billingLink
 	}
 	return "Your PBX has more phones than its SipPhone relay plan", fmt.Sprintf(`Hello,
 
 %s now sends pushes to %d phones, and its plan (%s) covers %d.
 
 All of them keep ringing until %s. After that, only the first %d ring when the app is closed; the
-others ring only while the app is open. To keep them all, remove phones you no longer use, or ask
-for a larger plan: https://www.simplesipphone.app/support/
+others ring only while the app is open. To keep them all, remove phones you no longer use, or %s
 
 SipPhone push relay
 https://www.simplesipphone.app/
-`, pbx, a.phones, a.plan, a.phoneLimit, graceUntil.UTC().Format("2 January 2006"), a.phoneLimit)
+`, pbx, a.phones, a.plan, a.phoneLimit, graceUntil.UTC().Format("2 January 2006"), a.phoneLimit, larger)
 }

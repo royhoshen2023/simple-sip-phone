@@ -467,7 +467,8 @@ func TestFreePlanServesFivePhones(t *testing.T) {
 	h.push(key, map[string]any{"token": token(5), "type": "cancel"})
 	h.relay.mails.Wait()
 	sent := h.mailer.all()
-	if len(sent) != 2 || !strings.Contains(sent[1].body, "6 phones") || !strings.Contains(sent[1].body, "24 January 2027") {
+	if len(sent) != 2 || !strings.Contains(sent[1].body, "6 phones") || !strings.Contains(sent[1].body, "24 January 2027") ||
+		!strings.Contains(sent[1].body, "ask\nfor a larger plan: https://www.simplesipphone.app/support/") {
 		t.Fatalf("over-limit email: %+v", sent)
 	}
 	if a, _ := h.store.accountByID(1, h.clock.now()); a.warned.IsZero() {
@@ -518,7 +519,7 @@ func TestLargerPlanLiftsTheLimit(t *testing.T) {
 	if p := h.push(key, map[string]any{"token": token(5)}); p.status != 402 {
 		t.Fatalf("sixth: %d", p.status)
 	}
-	if err := h.store.setPlan(1, "unlimited"); err != nil {
+	if err := h.store.setPlan(1, "unlimited", 0); err != nil {
 		t.Fatal(err)
 	}
 	for i := 0; i < 8; i++ {
@@ -526,7 +527,7 @@ func TestLargerPlanLiftsTheLimit(t *testing.T) {
 			t.Errorf("phone %d on unlimited: %d %q", i+1, p.status, p.header.Get("relay-notice"))
 		}
 	}
-	if err := h.store.setPlan(1, "huge"); err != errBadPlan {
+	if err := h.store.setPlan(1, "huge", 0); err != errBadPlan {
 		t.Errorf("unknown plan: %v", err)
 	}
 }
@@ -736,14 +737,14 @@ func TestAdminCommands(t *testing.T) {
 	run := func(args ...string) string {
 		t.Helper()
 		var out bytes.Buffer
-		if err := admin(h.store, dir, true, args, &out, h.clock.now()); err != nil {
+		if err := admin(h.store, adminEnv{dataDir: dir, emails: true}, args, &out, h.clock.now()); err != nil {
 			t.Fatalf("admin %v: %v", args, err)
 		}
 		return out.String()
 	}
 	fails := func(args ...string) {
 		t.Helper()
-		if err := admin(h.store, dir, true, args, io.Discard, h.clock.now()); err == nil {
+		if err := admin(h.store, adminEnv{dataDir: dir, emails: true}, args, io.Discard, h.clock.now()); err == nil {
 			t.Errorf("admin %v should fail", args)
 		}
 	}
@@ -784,7 +785,7 @@ func TestAdminCommands(t *testing.T) {
 	fails("create", "x@example.com", "huge")
 
 	var backup bytes.Buffer
-	if err := admin(h.store, dir, true, []string{"backup"}, &backup, h.clock.now()); err != nil {
+	if err := admin(h.store, adminEnv{dataDir: dir, emails: true}, []string{"backup"}, &backup, h.clock.now()); err != nil {
 		t.Fatal(err)
 	}
 	if !bytes.HasPrefix(backup.Bytes(), []byte("SQLite format 3\x00")) {

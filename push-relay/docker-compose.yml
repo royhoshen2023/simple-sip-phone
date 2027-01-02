@@ -42,6 +42,13 @@ services:
       SMTP_USER: ${SMTP_USER:-}
       SMTP_PASSWORD: ${SMTP_PASSWORD:-}
       MAIL_FROM: ${MAIL_FROM:-}
+      # Billing through Paddle (README.md, "Billing"); off while BILLING is empty.
+      BILLING: ${BILLING:-}
+      PADDLE_ENVIRONMENT: ${PADDLE_ENVIRONMENT:-}
+      PADDLE_API_KEY: ${PADDLE_API_KEY:-}
+      PADDLE_WEBHOOK_SECRET: ${PADDLE_WEBHOOK_SECRET:-}
+      PADDLE_PRICES: ${PADDLE_PRICES:-}
+      PER_PHONE_PLAN: ${PER_PHONE_PLAN:-}
     volumes:
       - relay-data:/data
     read_only: true

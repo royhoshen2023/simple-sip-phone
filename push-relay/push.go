@@ -105,6 +105,8 @@ type relay struct {
 	publicURL    string    // for links in emails, e.g. https://push.example.com
 	now          func() time.Time
 	mails        sync.WaitGroup
+
+	billing *billing // nil without BILLING: plans change only with "relay admin plan"
 }
 
 func (rl *relay) routes() http.Handler {
@@ -112,6 +114,7 @@ func (rl *relay) routes() http.Handler {
 	mux.HandleFunc("POST /v1/push", rl.handlePush)
 	mux.HandleFunc("GET /v1/info", rl.handleInfo)
 	rl.accountRoutes(mux)
+	rl.billingRoutes(mux)
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("content-type", "text/plain")
 		io.WriteString(w, "ok\n")
@@ -241,6 +244,9 @@ func tokenIsGone(res apnsResult) bool {
 // handleInfo tells a PBX's module what the relay offers, before it has a key.
 func (rl *relay) handleInfo(w http.ResponseWriter, r *http.Request) {
 	info := map[string]any{"accounts": rl.store != nil}
+	if rl.billing != nil {
+		info["billing"] = true // the module's page shows Plans and billing
+	}
 	if !rl.keylessUntil.IsZero() {
 		info["keylessUntil"] = rl.keylessUntil.UTC().Format(dateFormat)
 	}

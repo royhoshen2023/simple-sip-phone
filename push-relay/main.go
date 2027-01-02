@@ -31,6 +31,7 @@ type config struct {
 	accountBurst                       int
 	accountPerMinute                   float64
 	accounts                           accountConfig
+	billing                            billingConfig
 }
 
 // accountConfig is all the admin command needs, too: it runs without the push keys.
@@ -151,7 +152,10 @@ func loadConfig() (config, error) {
 		return c, err
 	}
 	c.accountBurst = int(accountBurst)
-	c.accounts, err = loadAccountConfig()
+	if c.accounts, err = loadAccountConfig(); err != nil {
+		return c, err
+	}
+	c.billing, err = loadBillingConfig(c.accounts)
 	return c, err
 }
 
@@ -223,6 +227,16 @@ func main() {
 			accounts += ", no email (no SMTP_HOST): confirm accounts with \"relay admin confirm\""
 		}
 	}
+	billingText := "billing off (no BILLING): plans change with \"relay admin plan\""
+	if cfg.billing.on {
+		rl.billing = newBilling(cfg.billing, "", nil)
+		go rl.billing.refreshPrices(context.Background(), logger, cfg.accounts.plans)
+		billingText = "billing: Paddle " + cfg.billing.environment + ", prices for " + priceList(cfg.billing.prices) +
+			", webhook " + cfg.accounts.publicURL + "/v1/billing/paddle"
+		if cfg.billing.perPhone != "" {
+			billingText += ", " + cfg.billing.perPhone + " billed per phone"
+		}
+	}
 	keyless := "pushes without a key: accepted"
 	if !cfg.accounts.keylessUntil.IsZero() {
 		keyless = "pushes without a key: accepted until " + cfg.accounts.keylessUntil.Format(dateFormat) + ", refused from then"
@@ -241,6 +255,10 @@ func main() {
 				if err := rl.store.tidy(time.Now()); err != nil {
 					logger.Printf("accounts: tidying up failed: %v", err)
 				}
+			}
+			// Prices for the plans page: hourly, or every 10 minutes while Paddle hasn't given them all.
+			if rl.billing != nil && (tick.Minute() == 30 || tick.Minute()%10 == 0 && rl.billing.missingPrices()) {
+				rl.billing.refreshPrices(context.Background(), logger, cfg.accounts.plans)
 			}
 		}
 	}()
@@ -264,7 +282,7 @@ func main() {
 	}()
 
 	logger.Printf("SipPhone push relay on %s: topic %s, team %s, key %s; %s", cfg.listen, cfg.topic, cfg.teamID, cfg.keyID, android)
-	logger.Printf("%s; %s", accounts, keyless)
+	logger.Printf("%s; %s; %s", accounts, billingText, keyless)
 	if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
 		logger.Fatal(err)
 	}

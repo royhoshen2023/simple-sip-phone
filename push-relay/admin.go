@@ -16,14 +16,16 @@ const adminHelp = `Manage the relay's accounts. On the machine that runs it:
   docker exec sippush-relay-1 /relay admin <command>
 
   list                         every account: plan, phones, confirmed, last push
-  show <id>                    one account, with its phones
-  plan <id> <plan>             change its plan (plans: %s)
+  show <id>                    one account, with its phones and subscriptions
+  plan <id> <plan> [phones]    change its plan (plans: %s); phones: let it use that many instead of the plan's
+  billing <id>                 its Paddle subscriptions and their latest notifications
+  billinglink <id>             print a link to its plans page (it works for 14 days), e.g. for an email
   confirm <id>                 confirm its email by hand (when the relay sends no email)
   suspend <id> | resume <id>   stop, or restart, its pushes
   note <id> <text>             keep a note of your own with it
   newkey <id>                  replace its key, and print the new one; the old one stops working
   create <email> [plan] [label]  make an account by hand, and print its key
-  delete <id>                  delete it, its key and its phones
+  delete <id>                  delete it, its key and its phones (not while it has a live subscription)
   backup                       write a consistent copy of the database to standard output:
                                docker exec sippush-relay-1 /relay admin backup > relay-backup.db
 `
@@ -50,7 +52,13 @@ func runAdmin(args []string, stdout, stderr io.Writer) int {
 		return 1
 	}
 	defer st.close()
-	if err := admin(st, cfg.dataDir, cfg.smtpHost != "", args, stdout, time.Now()); err != nil {
+	billingCfg, err := loadBillingConfig(cfg)
+	if err != nil {
+		fmt.Fprintln(stderr, err)
+		return 1
+	}
+	env := adminEnv{dataDir: cfg.dataDir, emails: cfg.smtpHost != "", publicURL: cfg.publicURL, billing: billingCfg.on}
+	if err := admin(st, env, args, stdout, time.Now()); err != nil {
 		fmt.Fprintln(stderr, err)
 		return 1
 	}
@@ -59,14 +67,21 @@ func runAdmin(args []string, stdout, stderr io.Writer) int {
 
 var errUsage = errors.New("unknown command or wrong arguments: relay admin help")
 
-// admin runs one command. emails: the relay sends email, for the notices "show" prints.
-func admin(st *store, dataDir string, emails bool, args []string, out io.Writer, now time.Time) error {
+// adminEnv is what the admin commands know of the relay's settings. emails: the relay sends email,
+// for the notices "show" prints; billing: BILLING is on.
+type adminEnv struct {
+	dataDir, publicURL string
+	emails, billing    bool
+}
+
+// admin runs one command.
+func admin(st *store, env adminEnv, args []string, out io.Writer, now time.Time) error {
 	cmd, args := args[0], args[1:]
 	if cmd == "list" && len(args) == 0 {
 		return adminList(st, out, now)
 	}
 	if cmd == "backup" && len(args) == 0 {
-		return adminBackup(st, dataDir, out, now)
+		return adminBackup(st, env.dataDir, out, now)
 	}
 	if cmd == "create" && len(args) >= 1 && len(args) <= 3 {
 		email := cleanEmail(args[0])
@@ -114,13 +129,45 @@ func admin(st *store, dataDir string, emails bool, args []string, out io.Writer,
 	}
 	switch {
 	case cmd == "show" && len(rest) == 0:
-		return adminShow(st, id, out, now, emails)
-	case cmd == "plan" && len(rest) == 1:
-		err := st.setPlan(id, rest[0])
+		return adminShow(st, id, out, now, env.emails)
+	case cmd == "plan" && (len(rest) == 1 || len(rest) == 2):
+		phones := 0
+		if len(rest) == 2 {
+			if phones, err = strconv.Atoi(rest[1]); err != nil || phones < 1 {
+				return fmt.Errorf("%q isn't a number of phones", rest[1])
+			}
+		}
+		err := st.setPlan(id, rest[0], phones)
 		if errors.Is(err, errBadPlan) {
 			return fmt.Errorf("no plan %q: plans are %s", rest[0], planList(st.plans))
 		}
-		return done(err, "plan "+rest[0])
+		what := "plan " + rest[0]
+		if phones > 0 {
+			what += fmt.Sprintf(", %d phones", phones)
+		}
+		if err := done(err, what); err != nil {
+			return err
+		}
+		if subs, err := st.subscriptionsOf(id); err == nil && len(liveSubscriptions(subs)) > 0 {
+			fmt.Fprintf(out, "Note: it has a live subscription (%s): Paddle's next notification about it sets the plan from the subscription again.\n",
+				liveSubscriptions(subs)[0].id)
+		}
+		return nil
+	case cmd == "billing" && len(rest) == 0:
+		return adminBilling(st, id, out, now)
+	case cmd == "billinglink" && len(rest) == 0:
+		if !env.billing || env.publicURL == "" {
+			return errors.New("billing is off: set BILLING, PUBLIC_URL and the Paddle settings (README.md)")
+		}
+		if _, err := st.accountByID(id, now); err != nil {
+			return done(err, "")
+		}
+		secret, err := st.newBillingLink(id, now.Add(emailLinkValid))
+		if err != nil {
+			return err
+		}
+		fmt.Fprintf(out, "account %d: plans page, until %s:\n%s/v1/billing?t=%s\n", id, now.Add(emailLinkValid).UTC().Format("2006-01-02 15:04 UTC"), env.publicURL, secret)
+		return nil
 	case cmd == "confirm" && len(rest) == 0:
 		return done(st.setConfirmed(id, now), "email confirmed")
 	case cmd == "suspend" && len(rest) == 0:
@@ -137,6 +184,11 @@ func admin(st *store, dataDir string, emails bool, args []string, out io.Writer,
 		fmt.Fprintln(out, "The old key stopped working. On the module's page, under Push relay account, choose Use a key and paste it.")
 		return nil
 	case cmd == "delete" && len(rest) == 0:
+		if subs, err := st.subscriptionsOf(id); err != nil {
+			return err
+		} else if live := liveSubscriptions(subs); len(live) > 0 {
+			return fmt.Errorf("account %d has a live subscription (%s): cancel it in Paddle first, or Paddle goes on charging for it", id, live[0].id)
+		}
 		return done(st.deleteAccount(id), "deleted")
 	}
 	return errUsage
@@ -213,8 +265,65 @@ func adminShow(st *store, id int64, out io.Writer, now time.Time, emails bool) e
 		}
 		tw.Flush()
 	}
+	subs, err := st.subscriptionsOf(id)
+	if err != nil {
+		return err
+	}
+	for _, s := range subs {
+		fmt.Fprintf(out, "billing    %s\n", subscriptionSummary(s))
+	}
 	for _, n := range accountNotices(a, now, emails) {
 		fmt.Fprintln(out, "\nnotice: "+n)
+	}
+	return nil
+}
+
+// subscriptionSummary is one line about a subscription, for the admin command.
+func subscriptionSummary(s subscription) string {
+	plan := s.plan
+	if plan == "" {
+		plan = "(price not in PADDLE_PRICES)"
+	}
+	line := fmt.Sprintf("%s %s: %s, %s, quantity %d, price %s, customer %s", s.id, s.status, plan, s.cycle, s.quantity, s.price, s.customer)
+	switch {
+	case s.endAction != "":
+		line += fmt.Sprintf("; %s on %s", s.endAction, day(s.endAt))
+	case !s.periodEnd.IsZero():
+		line += "; renews " + day(s.periodEnd)
+	}
+	return line
+}
+
+func adminBilling(st *store, id int64, out io.Writer, now time.Time) error {
+	if _, err := st.accountByID(id, now); errors.Is(err, errNoAccount) {
+		return fmt.Errorf("no account %d", id)
+	} else if err != nil {
+		return err
+	}
+	subs, err := st.subscriptionsOf(id)
+	if err != nil {
+		return err
+	}
+	if len(subs) == 0 {
+		fmt.Fprintf(out, "account %d: no subscriptions\n", id)
+		return nil
+	}
+	fmt.Fprintf(out, "account %d: subscriptions, live first\n", id)
+	for _, s := range subs {
+		fmt.Fprintln(out, "  "+subscriptionSummary(s))
+	}
+	events, err := st.billingEventsOf(id, 20)
+	if err != nil {
+		return err
+	}
+	if len(events) > 0 {
+		fmt.Fprintln(out, "\nlatest notifications from Paddle:")
+		tw := tabwriter.NewWriter(out, 0, 0, 2, ' ', 0)
+		fmt.Fprintln(tw, "  OCCURRED\tEVENT\tSUBSCRIPTION\tID")
+		for _, e := range events {
+			fmt.Fprintf(tw, "  %s\t%s\t%s\t%s\n", e.occurred.UTC().Format("2006-01-02 15:04"), e.kind, e.subscription, e.id)
+		}
+		tw.Flush()
 	}
 	return nil
 }

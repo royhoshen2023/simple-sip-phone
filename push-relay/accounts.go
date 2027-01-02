@@ -282,6 +282,9 @@ func accountNotices(a *account, now time.Time, emails bool) []string {
 			notices = append(notices, fmt.Sprintf("The relay account isn't confirmed: phones ring only while the app is open. Use the link emailed to %s, or Resend.", a.email))
 		}
 	}
+	if a.pastDue {
+		notices = append(notices, "The last payment for the relay plan didn't go through: update the card under Plans and billing, or the plan ends.")
+	}
 	if a.phoneLimit > 0 && a.phones > a.phoneLimit && !a.overSince.IsZero() {
 		grace := a.overSince.Add(overLimitGrace)
 		if now.Before(grace) {
@@ -320,6 +323,13 @@ func (rl *relay) handleAccount(w http.ResponseWriter, r *http.Request, a *accoun
 	}
 	if !a.overSince.IsZero() {
 		out["graceUntil"] = a.overSince.Add(overLimitGrace).UTC().Format(dateFormat)
+	}
+	if rl.billing != nil {
+		if summary, err := rl.billingSummary(a); err != nil {
+			rl.log.Printf("account=%d billing summary failed: %v", a.id, err)
+		} else {
+			out["billing"] = summary
+		}
 	}
 	writeJSON(w, http.StatusOK, out)
 }
@@ -369,6 +379,11 @@ func (rl *relay) handleNewKey(w http.ResponseWriter, r *http.Request, a *account
 }
 
 func (rl *relay) handleDelete(w http.ResponseWriter, r *http.Request, a *account) {
+	if a.paying {
+		// Paddle would go on charging for an account that's gone: cancel first.
+		reply(w, http.StatusConflict, "ActiveSubscription")
+		return
+	}
 	if err := rl.store.deleteAccount(a.id); err != nil {
 		rl.log.Printf("account=%d delete failed: %v", a.id, err)
 		reply(w, http.StatusServiceUnavailable, "AccountsUnavailable")
@@ -407,7 +422,7 @@ func (rl *relay) checkPush(w http.ResponseWriter, a *account, token, provider st
 		return 0, ""
 	}
 	if ad.newlyOver && !a.confirmed.IsZero() {
-		subject, body := overLimitEmail(a, ad.graceUntil)
+		subject, body := overLimitEmail(a, ad.graceUntil, rl.billingURL(rl.publicURL, a.id, emailLinkValid))
 		id := a.id
 		rl.sendMail(a.email, subject, body, func() { rl.store.markWarned(id, rl.clock()) })
 	}

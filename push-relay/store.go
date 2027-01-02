@@ -18,8 +18,9 @@ import (
 	_ "modernc.org/sqlite" // pure Go: the image stays one static binary
 )
 
-// The relay's only state: PBX accounts, their keys, the phones each one pushes to, and email
-// confirmation links. Keys, phone push tokens and link secrets are kept as SHA-256 hashes only.
+// The relay's only state: PBX accounts, their keys, the phones each one pushes to, email
+// confirmation links, and billing (billingSchema). Keys, phone push tokens and link secrets are kept
+// as SHA-256 hashes only.
 const schema = `
 CREATE TABLE IF NOT EXISTS accounts (
 	id        INTEGER PRIMARY KEY,
@@ -32,7 +33,8 @@ CREATE TABLE IF NOT EXISTS accounts (
 	note      TEXT NOT NULL DEFAULT '', -- yours, from "admin note"
 	over_since INTEGER,             -- when it first had more phones than its plan; NULL while within it
 	warned    INTEGER,              -- when the over-limit email went out
-	last_used INTEGER
+	last_used INTEGER,
+	phone_limit INTEGER             -- phones it may use, instead of its plan's (a per-phone subscription); NULL: the plan's
 );
 CREATE TABLE IF NOT EXISTS keys (
 	hash      TEXT PRIMARY KEY,     -- SHA-256 of the key, hex
@@ -123,11 +125,30 @@ func openStore(dir string, plans []plan) (*store, error) {
 		return nil, err
 	}
 	db.SetMaxOpenConns(1)
-	if _, err := db.Exec(schema); err != nil {
-		db.Close()
-		return nil, fmt.Errorf("%s: %w", path, err)
+	for _, step := range []func() error{
+		func() error { _, err := db.Exec(schema); return err },
+		func() error { return addColumn(db, "accounts", "phone_limit", "INTEGER") },
+		func() error { _, err := db.Exec(billingSchema); return err },
+	} {
+		if err := step(); err != nil {
+			db.Close()
+			return nil, fmt.Errorf("%s: %w", path, err)
+		}
 	}
 	return &store{db: db, plans: plans}, nil
+}
+
+// addColumn adds a column that a database made by an earlier version lacks.
+func addColumn(db *sql.DB, table, column, kind string) error {
+	var n int
+	if err := db.QueryRow(`SELECT COUNT(*) FROM pragma_table_info(?) WHERE name = ?`, table, column).Scan(&n); err != nil || n > 0 {
+		return err
+	}
+	_, err := db.Exec(`ALTER TABLE ` + table + ` ADD COLUMN ` + column + ` ` + kind)
+	if err != nil && strings.Contains(err.Error(), "duplicate column") {
+		return nil // the admin command and the relay started together
+	}
+	return err
 }
 
 func (s *store) close() error { return s.db.Close() }
@@ -209,10 +230,15 @@ type account struct {
 	lastUsed   time.Time
 	phones     int // seen in the last 30 days
 	phoneLimit int // 0: any number
+	// Billing (billing.go): paying while a subscription is active, trialing or past due; pastDue
+	// while one's last payment failed.
+	paying, pastDue bool
 }
 
 const accountColumns = `a.id, a.email, a.label, a.note, a.plan, a.created, a.confirmed, a.suspended, a.over_since, a.warned, a.last_used,
-	(SELECT COUNT(*) FROM phones p WHERE p.account = a.id AND p.last_seen > ?)`
+	(SELECT COUNT(*) FROM phones p WHERE p.account = a.id AND p.last_seen > ?), a.phone_limit,
+	EXISTS (SELECT 1 FROM subscriptions s WHERE s.account = a.id AND s.status IN ` + liveStatuses + `),
+	EXISTS (SELECT 1 FROM subscriptions s WHERE s.account = a.id AND s.status = 'past_due')`
 
 func unix(v sql.NullInt64) time.Time {
 	if !v.Valid {
@@ -224,8 +250,9 @@ func unix(v sql.NullInt64) time.Time {
 func (s *store) scanAccount(row interface{ Scan(...any) error }) (*account, error) {
 	var a account
 	var created int64
-	var confirmed, over, warned, used sql.NullInt64
-	if err := row.Scan(&a.id, &a.email, &a.label, &a.note, &a.plan, &created, &confirmed, &a.suspended, &over, &warned, &used, &a.phones); err != nil {
+	var confirmed, over, warned, used, limit sql.NullInt64
+	if err := row.Scan(&a.id, &a.email, &a.label, &a.note, &a.plan, &created, &confirmed, &a.suspended, &over, &warned, &used, &a.phones,
+		&limit, &a.paying, &a.pastDue); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return nil, errNoAccount
 		}
@@ -233,6 +260,9 @@ func (s *store) scanAccount(row interface{ Scan(...any) error }) (*account, erro
 	}
 	a.created, a.confirmed, a.overSince, a.warned, a.lastUsed = time.Unix(created, 0), unix(confirmed), unix(over), unix(warned), unix(used)
 	a.phoneLimit = s.phonesOf(a.plan)
+	if limit.Valid {
+		a.phoneLimit = int(limit.Int64)
+	}
 	return &a, nil
 }
 
@@ -308,7 +338,7 @@ func (s *store) admit(a *account, phoneToken, provider string, now time.Time) (a
 		WHERE p.account = ? AND p.last_seen > ?`, a.id, token, a.id, active).Scan(&count, &ahead); err != nil {
 		return admission{}, err
 	}
-	limit := s.phonesOf(a.plan)
+	limit := a.phoneLimit
 	var ad admission
 	over := limit > 0 && count > limit
 	overSince := a.overSince
@@ -457,12 +487,15 @@ func (s *store) backup(path string) error {
 	return err
 }
 
-func (s *store) setPlan(id int64, name string) error {
+// setPlan changes an account's plan. phones > 0 lets it use that many phones instead of the plan's
+// number; 0 keeps the plan's.
+func (s *store) setPlan(id int64, name string, phones int) error {
 	if _, ok := s.plan(name); !ok {
 		return errBadPlan
 	}
+	limit := sql.NullInt64{Int64: int64(phones), Valid: phones > 0}
 	// A new plan starts its own count: an earlier over-limit grace no longer applies.
-	return s.update(id, `UPDATE accounts SET plan = ?, over_since = NULL, warned = NULL WHERE id = ?`, name)
+	return s.update(id, `UPDATE accounts SET plan = ?, phone_limit = ?, over_since = NULL, warned = NULL WHERE id = ?`, name, limit)
 }
 
 func (s *store) setConfirmed(id int64, now time.Time) error {
@@ -503,8 +536,8 @@ func (s *store) phonesOfAccount(id int64) ([]phoneRecord, error) {
 	return list, rows.Err()
 }
 
-// tidy deletes what's no longer needed: phones unseen for 90 days, old links, and accounts unused for
-// a year.
+// tidy deletes what's no longer needed: phones unseen for 90 days, old links, checkouts and billing
+// events, and accounts unused for a year, unless they pay.
 func (s *store) tidy(now time.Time) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -514,7 +547,12 @@ func (s *store) tidy(now time.Time) error {
 	}{
 		{`DELETE FROM phones WHERE last_seen < ?`, now.Add(-phoneForgotten).Unix()},
 		{`DELETE FROM email_links WHERE created < ?`, now.Add(-linkValid).Unix()},
-		{`DELETE FROM accounts WHERE COALESCE(last_used, created) < ?`, now.Add(-accountUnused).Unix()},
+		{`DELETE FROM billing_links WHERE expires < ?`, now.Unix()},
+		{`DELETE FROM checkouts WHERE created < ?`, now.Add(-checkoutKept).Unix()},
+		{`DELETE FROM billing_events WHERE received < ?`, now.Add(-billingEventsKept).Unix()},
+		{`DELETE FROM subscriptions WHERE account IS NULL AND created < ?`, now.Add(-checkoutKept).Unix()},
+		{`DELETE FROM accounts WHERE COALESCE(last_used, created) < ? AND NOT EXISTS
+			(SELECT 1 FROM subscriptions s WHERE s.account = accounts.id AND s.status IN ` + keptStatuses + `)`, now.Add(-accountUnused).Unix()},
 	} {
 		if _, err := s.db.Exec(q.sql, q.arg); err != nil {
 			return err
