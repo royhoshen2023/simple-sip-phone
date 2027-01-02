@@ -120,9 +120,12 @@
             <tr><td>{{ t._('module_sipphonepush_RelayEmail') }}</td><td><span id="relay-account-email"></span> <span id="relay-account-confirmed"></span></td></tr>
             <tr><td>{{ t._('module_sipphonepush_RelayPlan') }}</td><td id="relay-account-plan"></td></tr>
             <tr><td>{{ t._('module_sipphonepush_RelayPhones') }}</td><td id="relay-account-phones"></td></tr>
+            <tr id="relay-account-billing-row" style="display: none;"><td>{{ t._('module_sipphonepush_RelayBilling') }}</td><td id="relay-account-billing"></td></tr>
             </tbody>
         </table>
         <div class="ui warning message" id="relay-account-notices" style="display: none;"><ul class="list"></ul></div>
+        {# Shown when the relay sells plans: opens its plans page for this PBX in a new tab. #}
+        <button type="button" class="ui blue button" id="relay-billing-button" style="display: none;"><i class="credit card icon"></i> {{ t._('module_sipphonepush_RelayBillingButton') }}</button>
         <button type="button" class="ui button" id="relay-resend-button" style="display: none;"><i class="envelope icon"></i> {{ t._('module_sipphonepush_RelayResend') }}</button>
         <button type="button" class="ui basic button" id="relay-change-email-toggle">{{ t._('module_sipphonepush_RelayChangeEmail') }}</button>
         <button type="button" class="ui basic button" id="relay-new-key-button">{{ t._('module_sipphonepush_RelayNewKey') }}</button>
@@ -141,6 +144,9 @@
     <div class="ui message" id="relay-account-state" style="display: none;"></div>
     <div class="ui error message" id="relay-account-error" style="display: none;"></div>
     <div class="ui positive message" id="relay-account-done" style="display: none;"></div>
+    <div class="ui info message" id="relay-billing-blocked" style="display: none;">
+        {{ t._('module_sipphonepush_RelayBillingBlocked') }} <a id="relay-billing-link" href="#" target="_blank" rel="noopener noreferrer">{{ t._('module_sipphonepush_RelayBillingOpen') }}</a>
+    </div>
 </div>
 
 <h4 class="ui dividing header">{{ t._('module_sipphonepush_LinkHeader') }}</h4>

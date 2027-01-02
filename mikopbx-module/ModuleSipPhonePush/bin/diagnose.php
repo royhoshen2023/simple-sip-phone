@@ -83,6 +83,13 @@ line('Relay account', match ($account['state']) {
     'no-accounts'  => 'none needed (this relay has no accounts)',
     default        => "unknown: the relay couldn't be asked ({$account['detail']})",
 });
+$billing = $account['billing'] ?? null;
+if (is_array($billing)) {
+    line('  subscription', $billing['status'] === 'none' ? 'none' : sprintf('%s, %s%s, %s%s', $billing['plan'],
+        $billing['interval'] === 'year' ? 'yearly' : 'monthly',
+        $billing['phones'] > 0 ? ", {$billing['phones']} phones" : '', $billing['status'],
+        $billing['ends'] !== '' ? ", ends {$billing['ends']}" : ($billing['renews'] !== '' ? ", renews {$billing['renews']}" : '')));
+}
 foreach ($account['notices'] ?? [] as $notice) {
     line('  relay says', $notice);
 }

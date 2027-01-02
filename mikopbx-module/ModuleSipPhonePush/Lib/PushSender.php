@@ -484,7 +484,7 @@ class PushSender
         return match ($reason) {
             'KeyRequired'       => 'the relay needs this PBX registered: Simple Sip Phone module page, Push relay account, Register this PBX',
             'BadKey'            => 'the relay doesn\'t know this PBX\'s key: register again, or use a key, under Push relay account on the module page',
-            'PlanLimit'         => 'this phone is beyond the PBX\'s relay plan: see Push relay account on the module page',
+            'PlanLimit'         => 'this phone is beyond the PBX\'s relay plan: see Push relay account (Plans and billing) on the module page',
             'EmailNotConfirmed' => 'confirm the relay account with the link it emailed, or Resend, under Push relay account on the module page',
             'Suspended'         => 'the relay account is suspended',
             default             => '',

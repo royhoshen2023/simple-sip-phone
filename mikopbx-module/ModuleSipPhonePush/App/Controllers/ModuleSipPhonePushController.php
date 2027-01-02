@@ -166,6 +166,12 @@ class ModuleSipPhonePushController extends BaseController
         $this->relayAnswer(fn(RelayAccount $account) => $account->remove());
     }
 
+    /** A link to the relay's plans page for this PBX (Plans and billing), which the page opens in a new tab. */
+    public function relayBillingLinkAction(): void
+    {
+        $this->relayAnswer(fn(RelayAccount $account) => $account->billingLink());
+    }
+
     private function relayAnswer(callable $action): void
     {
         if (!$this->request->isPost()) {

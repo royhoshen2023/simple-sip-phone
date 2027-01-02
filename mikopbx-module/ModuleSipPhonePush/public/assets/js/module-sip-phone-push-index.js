@@ -266,7 +266,71 @@ var SipPhoneRelayAccount = {
 				});
 			}
 		});
+		$('#relay-billing-button').on('click', self.openBilling);
 		self.load();
+	},
+
+	// Plans and billing: asks the relay for a link to this PBX's plans page and opens it in a new tab.
+	// The tab is opened before the request, while the click still allows it, then sent to the link.
+	openBilling: function () {
+		var $button = $(this);
+		var tab = window.open('', '_blank');
+		if (tab) {
+			tab.opener = null;
+		}
+		$('#relay-account-error, #relay-account-done, #relay-billing-blocked').hide();
+		$button.addClass('loading disabled');
+		$.ajax({ url: SipPhoneRelayAccount.url('relayBillingLink'), method: 'POST', dataType: 'json' })
+			.done(function (response) {
+				if (!response || response.success !== true || !/^https:\/\//.test(response.url || '')) {
+					if (tab) {
+						tab.close();
+					}
+					$('#relay-account-error').text(response && response.error ? response.error
+						: SipPhoneRelayAccount.t('module_sipphonepush_RelayStatusFailed')).show();
+					return;
+				}
+				if (tab) {
+					tab.location.href = response.url;
+					$('#relay-account-done').text(SipPhoneRelayAccount.t('module_sipphonepush_RelayBillingOpened')).show();
+				} else {
+					$('#relay-billing-link').attr('href', response.url);
+					$('#relay-billing-blocked').show();
+				}
+			})
+			.fail(function () {
+				if (tab) {
+					tab.close();
+				}
+				$('#relay-account-error').text(SipPhoneRelayAccount.t('module_sipphonepush_RelayStatusFailed')).show();
+			})
+			.always(function () {
+				$button.removeClass('loading disabled');
+			});
+	},
+
+	// The subscription line: what it is and what it does next.
+	billingText: function (b) {
+		var self = SipPhoneRelayAccount;
+		if (b.status === 'none') {
+			return self.t('module_sipphonepush_RelayBillingNone');
+		}
+		var plan = b.plan + (b.phones > 0 ? ', ' + self.t('module_sipphonepush_RelayBillingPhones', { phones: b.phones }) : '');
+		var cycle = self.t(b.interval === 'year' ? 'module_sipphonepush_RelayCycleYear' : 'module_sipphonepush_RelayCycleMonth');
+		var text;
+		if (b.status === 'past_due') {
+			text = self.t('module_sipphonepush_RelayBillingPastDue', { plan: plan });
+		} else if (b.ends) {
+			text = self.t('module_sipphonepush_RelayBillingEnds', { plan: plan, cycle: cycle, date: b.ends });
+		} else if (b.pauses) {
+			text = self.t('module_sipphonepush_RelayBillingPauses', { plan: plan, cycle: cycle, date: b.pauses });
+		} else {
+			text = self.t('module_sipphonepush_RelayBillingRenews', { plan: plan, cycle: cycle, date: b.renews });
+		}
+		if (b.subscriptions > 1) {
+			text += ' ' + self.t('module_sipphonepush_RelayBillingSeveral', { count: b.subscriptions });
+		}
+		return text;
 	},
 
 	load: function () {
@@ -308,6 +372,11 @@ var SipPhoneRelayAccount = {
 			self.list($('#relay-account-notices ul'), s.notices || []);
 			$('#relay-account-notices').toggle((s.notices || []).length > 0);
 			$('#relay-resend-button').toggle(!s.confirmed);
+			// A relay that sells plans answers with billing; others (and relays before billing) without.
+			if (s.billing) {
+				$('#relay-account-billing').text(self.billingText(s.billing));
+			}
+			$('#relay-account-billing-row, #relay-billing-button').toggle(!!s.billing);
 			banner = s.notices || [];
 			$('#relay-registered').show();
 		} else if (s.state === 'unregistered' || s.state === 'bad-key') {

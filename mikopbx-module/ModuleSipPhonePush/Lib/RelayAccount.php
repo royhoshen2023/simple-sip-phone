@@ -117,7 +117,52 @@ final class RelayAccount
             'confirmBy'  => (string)($json['confirmBy'] ?? ''),
             'graceUntil' => (string)($json['graceUntil'] ?? ''),
             'notices'    => $notices,
+            'billing'    => self::billingFields($json['billing'] ?? null),
         ];
+    }
+
+    /**
+     * The account's subscription, from a relay that sells plans (module 1.15): null when it sells none.
+     * status is 'none' or the subscription's (active, trialing, past_due); with one, its plan,
+     * interval (month or year), phones (the per-phone plan) and the date it renews, ends or pauses.
+     */
+    private static function billingFields(mixed $billing): ?array
+    {
+        if (!is_array($billing)) {
+            return null;
+        }
+        return [
+            'status'        => (string)($billing['status'] ?? 'none'),
+            'plan'          => (string)($billing['plan'] ?? ''),
+            'interval'      => (string)($billing['interval'] ?? ''),
+            'phones'        => (int)($billing['phones'] ?? 0),
+            'renews'        => (string)($billing['renews'] ?? ''),
+            'ends'          => (string)($billing['ends'] ?? ''),
+            'pauses'        => (string)($billing['pauses'] ?? ''),
+            'subscriptions' => (int)($billing['subscriptions'] ?? 1),
+        ];
+    }
+
+    /**
+     * A link to this PBX's plans page at the relay, where its owner buys or changes a plan (outside the
+     * apps, which never show prices). It works for a day.
+     */
+    public function billingLink(): array
+    {
+        $key = $this->key();
+        if ($key === '') {
+            return self::fail('module_sipphonepush_RelayErrNotRegistered');
+        }
+        [$code, $json, $error] = $this->call('POST', '/v1/account/billing-link', [], $key);
+        $url = (string)($json['url'] ?? '');
+        if ($code !== 200) {
+            return $this->failFrom($code, $json, $error);
+        }
+        // The relay's plans page (at its PUBLIC_URL, which can differ from the relay address), nothing else.
+        if (!preg_match('~^https://[^/\s"\'<>]+/v1/billing\?t=[A-Za-z0-9_-]+$~', $url)) {
+            return self::fail('module_sipphonepush_RelayErrOther', 'no plans page link in the answer');
+        }
+        return ['ok' => true, 'url' => $url, 'expires' => (string)($json['expires'] ?? '')];
     }
 
     /** Registers this PBX with the email address and keeps the key the relay answers with. */
@@ -238,6 +283,8 @@ final class RelayAccount
         $reason = (string)($json['reason'] ?? '');
         $message = match (true) {
             $code === 0                      => 'module_sipphonepush_RelayErrUnreachable',
+            $reason === 'BillingOff'         => 'module_sipphonepush_RelayErrBillingOff',
+            $reason === 'ActiveSubscription' => 'module_sipphonepush_RelayErrActiveSubscription',
             $code === 404                    => 'module_sipphonepush_RelayErrNoAccounts',
             $reason === 'BadKey'             => 'module_sipphonepush_RelayErrBadKey',
             $reason === 'TooManyRequests'    => 'module_sipphonepush_RelayErrTooMany',

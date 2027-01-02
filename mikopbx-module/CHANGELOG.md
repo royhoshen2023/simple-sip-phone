@@ -3,6 +3,19 @@
 Download a version from the [Releases page](https://github.com/royhoshen2023/simple-sip-phone/releases/latest).
 Install it in MikoPBX under **Modules → Install from file**, then enable it. An update keeps its settings.
 
+## 1.15.0
+
+- **Plans and billing.** When the SipPhone push relay sells plans, the **Push relay account** section
+  shows the account's subscription (plan, monthly or yearly, when it renews or ends) and a **Plans and
+  billing** button. It opens the relay's plans page for this PBX in a new tab, where you choose a larger
+  plan, change it, update the card, download invoices or cancel. Payments go to Paddle, the relay's
+  reseller; nothing is bought in the app. The page's link works for a day: choose the button again
+  for a new one.
+- **Remove registration** says so when the account still has a running subscription: cancel it under
+  **Plans and billing** first.
+- `diagnose.php` shows the subscription under **Relay account**.
+- With a relay that sells no plans, the section and the diagnostics are as before.
+
 ## 1.14.0
 
 - **Push relay account.** A new **Push relay account** section on the module's page registers this PBX

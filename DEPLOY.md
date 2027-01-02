@@ -109,6 +109,23 @@ registered, confirmed and on the `unlimited` plan. Admin commands run as root, i
 after the Container Manager project (see "Admin commands" in [push-relay/README.md](push-relay/README.md)).
 Left: set `KEYLESS_UNTIL` only once you've announced the date.
 
+**1.15.0 (plans and billing) needs the relay's billing first.** The module shows **Plans and billing**
+only when the relay answers with a subscription status, which it does once `BILLING=paddle` is set (see
+"Billing" in [push-relay/README.md](push-relay/README.md)). With billing off, 1.15.0 looks like 1.14.0,
+so it can be released before or after. Before charging anyone:
+
+1. Paddle: a sandbox account, then the live account approved for a seller in Israel with payouts to
+   your bank. Live approval asks for the website's pricing, terms and refund pages (`pricing/`,
+   `terms/`): review the terms draft first, and set `billing_email` in `website/build.py`.
+2. In the sandbox: the products and prices from `website/pages/pricing.html`, the default payment link
+   `https://www.simplesipphone.app/pay/`, the notification destination, and `paddle_client_token`
+   (`test_…`) in `website/build.py`. Buy with the test card, change the plan, cancel in the portal, and
+   check `relay admin billing <id>` after each step.
+3. Belledonne's written OK for the app's linphone-sdk licence (above), before the relay earns money.
+4. Live: the same in the live account, the relay's `.env` with the live key, secret and price IDs, and
+   the live `paddle_client_token` (`live_…`). Then tell registered PBXs (`relay admin list`) about the
+   plans, and only later set `KEYLESS_UNTIL`.
+
 If a tag was pushed but no release appeared (Actions shows no "Module release" run for it), delete
 the tag and push it again on the latest `main`:
 ```bash

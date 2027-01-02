@@ -42,6 +42,13 @@ plan and how many phones the relay woke for this PBX in the last 30 days; the fr
   phones, a hash of each phone's push token. It still can't read who's calling.
 - The section always shows, also with your own Apple key, because Android phones always use the relay.
 
+**Plans and billing (v1.15.0):** when the relay sells plans, the section shows the account's
+subscription and a **Plans and billing** button, which opens the relay's plans page for this PBX in a
+new tab (its link works for a day). There you buy a larger plan, change it or its phone count, and open
+Paddle's customer page for the card, invoices and cancelling. Paddle, the relay's reseller, takes the
+payment; the apps never show prices. An account with a running subscription can't be removed until it's
+cancelled.
+
 **Android (v1.13.0):** the SipPhone Android app registers with `pn-provider=fcm`, its Firebase Cloud
 Messaging token in `pn-prid` and the app's Firebase project id in `pn-param`. The module wakes it the
 same way, with an FCM data message carrying the same encrypted box. These always go through the relay,
