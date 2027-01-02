@@ -3,6 +3,7 @@ package main
 import (
 	"database/sql"
 	"io"
+	"math"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -413,6 +414,19 @@ func TestPanelPages(t *testing.T) {
 		if strings.Contains(p.body, "<script>") || strings.Contains(p.body, "<img src") {
 			t.Errorf("%s: the PBX's name or note isn't escaped", path)
 		}
+		// The CSP allows only panel.css: an inline style or a script would be refused by the browser.
+		if m := regexp.MustCompile(`\sstyle="|<style|<script`).FindString(p.body); m != "" {
+			t.Errorf("%s: has %q, which the CSP blocks", path, m)
+		}
+		// A button outside its form (form="…") must name a form on the same page.
+		for _, m := range regexp.MustCompile(`<button[^>]*\sform="([^"]+)"`).FindAllStringSubmatch(p.body, -1) {
+			if !strings.Contains(p.body, `<form id="`+m[1]+`"`) {
+				t.Errorf("%s: a button submits form %q, which isn't on the page", path, m[1])
+			}
+		}
+	}
+	if !strings.Contains(h.get("/accounts/2").body, `form="clear-until"`) {
+		t.Error("an account with an access date has no Remove the date button")
 	}
 	// A browser sends every field of a form, so two with one name would send both values, and the
 	// panel would read the first: each form's names must be its own.
@@ -480,10 +494,35 @@ func TestChart(t *testing.T) {
 	now := time.Date(2027, 1, 10, 12, 0, 0, 0, time.UTC)
 	days := []dayCount{{day: now.Add(-24 * time.Hour), delivered: 2, refused: 1, failed: 1}, {day: now, delivered: 0}}
 	c := makeChart(days)
-	if c.Max != 4 || len(c.Bars) != 2 || c.Bars[0].HD != 30 || c.Bars[0].YF != 0 || c.Bars[1].HD != 0 {
-		t.Errorf("%+v", c)
+	if c.Max != 4 || len(c.Bars) != 2 || c.Width != 20 || c.Plot != 60 {
+		t.Fatalf("%+v", c)
 	}
-	if empty := makeChart(nil); empty.Max != 0 || len(empty.Bars) != 0 {
+	b := c.Bars[0]
+	near := func(a, b float64) bool { return math.Abs(a-b) < 1e-9 }
+	// The highest day fills the plot exactly, with a 2px gap between its parts.
+	if !near(b.YF, 0) || !near(b.YD+b.HD, 60) || !near(b.YR+b.HR+chartGap, b.YD) || !near(b.YF+b.HF+chartGap, b.YR) {
+		t.Errorf("stacking: %+v", b)
+	}
+	if !near(b.HD, 2*b.HR) || !near(b.HR, b.HF) {
+		t.Errorf("heights out of proportion: %+v", b)
+	}
+	// Thin bars centred in their slot; the hover area is the whole slot.
+	if !near(b.W, 6) || !near(b.X, 2) || !near(b.HitX, 0) || !near(b.HitW, 10) || !near(c.Bars[1].X, 12) {
+		t.Errorf("geometry: %+v %+v", b, c.Bars[1])
+	}
+	if c.Bars[1].HD != 0 || c.Bars[1].HR != 0 || c.Bars[1].HF != 0 {
+		t.Errorf("an empty day: %+v", c.Bars[1])
+	}
+	// A small part is still visible.
+	small := makeChart([]dayCount{{day: now, delivered: 1000, failed: 1}})
+	if small.Bars[0].HF < chartMin {
+		t.Errorf("a part of 1 in 1001: %v", small.Bars[0].HF)
+	}
+	// The table view: newest first.
+	if len(c.Rows) != 2 || c.Rows[0].Day != "2027-01-10" || c.Rows[1] != (chartRow{"2027-01-09", 2, 1, 1, 4}) {
+		t.Errorf("rows: %+v", c.Rows)
+	}
+	if empty := makeChart(nil); empty.Max != 0 || len(empty.Bars) != 0 || len(empty.Rows) != 0 {
 		t.Errorf("empty: %+v", empty)
 	}
 }

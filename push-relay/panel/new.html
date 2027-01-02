@@ -1,12 +1,16 @@
 {{define "content"}}{{with .Data}}
-<h1>Add an account</h1>
-<p>For a PBX you manage. The account is made with its email confirmed, and its key is shown once, to paste on the
-PBX's module page under <strong>Push relay account → Use a key</strong>.</p>
-<form class="stack" method="post" action="/new">{{template "csrf" $.CSRF}}
-  <label>Email address <input type="email" name="email" value="{{.Email}}" required maxlength="254"></label>
-  <label>PBX name <input type="text" name="label" value="{{.Label}}" maxlength="64" placeholder="e.g. Example Ltd office"></label>
-  <label>Plan <select name="plan">{{range .Plans}}<option value="{{.Name}}"{{if eq .Name $.Data.Plan}} selected{{end}}>{{.Name}} ({{if .Phones}}{{.Phones}} phones{{else}}any number{{end}})</option>{{end}}</select></label>
-  <label>Access until <input type="date" name="until" value="{{.Until}}"> <span class="hint">optional: its last day on the plan</span></label>
-  <button type="submit">Add account</button>
-</form>
+<div class="head">
+  <h1>Add an account</h1>
+  <p class="sub">For a PBX you manage. The account is made with its email confirmed, and its key is shown once, to paste on the
+    PBX's module page under <strong>Push relay account → Use a key</strong>.</p>
+</div>
+<section class="card">
+  <form class="grid-form" method="post" action="/new">{{template "csrf" $.CSRF}}
+    <label class="stacked" for="f-email">Email address <input id="f-email" type="email" name="email" value="{{.Email}}" required maxlength="254"></label>
+    <label class="stacked" for="f-label">PBX name <input id="f-label" type="text" name="label" value="{{.Label}}" maxlength="64" placeholder="e.g. Example Ltd office"></label>
+    <label class="stacked" for="f-plan">Plan <select id="f-plan" name="plan">{{range .Plans}}<option value="{{.Name}}"{{if eq .Name $.Data.Plan}} selected{{end}}>{{.Name}} ({{if .Phones}}{{.Phones}} phones{{else}}any number{{end}})</option>{{end}}</select></label>
+    <label class="stacked" for="f-until">Access until <input id="f-until" type="date" name="until" value="{{.Until}}"> <span class="hint">Optional: its last day on the plan.</span></label>
+    <div class="actions"><button type="submit">Add account</button></div>
+  </form>
+</section>
 {{end}}{{end}}

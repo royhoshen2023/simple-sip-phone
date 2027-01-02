@@ -4,12 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#0c1b3a">
 <title>{{.Title}} · SipPhone relay admin</title>
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="/panel.css">
 </head>
 <body>
-<header class="bar">
+<header class="bar"><div class="wrap">
   <a class="brand" href="/">SipPhone relay</a>
   <nav>
     <a href="/"{{if eq .Nav "overview"}} aria-current="page"{{end}}>Overview</a>
@@ -17,13 +19,13 @@
     <a href="/new"{{if eq .Nav "new"}} aria-current="page"{{end}}>Add account</a>
     <a href="/settings"{{if eq .Nav "settings"}} aria-current="page"{{end}}>Settings</a>
   </nav>
-</header>
-<main>
+</div></header>
+<main class="wrap">
 {{if .Done}}<p class="msg ok" role="status">{{.Done}}</p>{{end}}
 {{if .Error}}<p class="msg bad" role="alert">{{.Error}}</p>{{end}}
 {{template "content" .}}
 </main>
-<footer>Signed in as {{.Email}} through Cloudflare Access.</footer>
+<footer class="wrap">Signed in as {{.Email}} through Cloudflare Access.</footer>
 </body>
 </html>
 {{end}}
@@ -31,10 +33,21 @@
 {{define "tags"}}{{range .}}<span class="tag {{.Kind}}">{{.Text}}</span> {{end}}{{end}}
 
 {{define "chart"}}<svg class="chart" viewBox="0 0 {{.Width}} {{.Plot}}" preserveAspectRatio="none" role="img" aria-label="{{.Label}}">
-{{range .Bars}}<g><title>{{.Title}}</title><rect class="d" x="{{.X}}" y="{{.YD}}" width="{{.W}}" height="{{.HD}}"/><rect class="r" x="{{.X}}" y="{{.YR}}" width="{{.W}}" height="{{.HR}}"/><rect class="f" x="{{.X}}" y="{{.YF}}" width="{{.W}}" height="{{.HF}}"/><rect class="hit" x="{{.X}}" y="0" width="{{.W}}" height="{{$.Plot}}"/></g>
+{{range .Bars}}<g><title>{{.Title}}</title><rect class="hit" x="{{.HitX}}" y="0" width="{{.HitW}}" height="{{$.Plot}}"/>{{if .HD}}<rect class="d" x="{{.X}}" y="{{.YD}}" width="{{.W}}" height="{{.HD}}"/>{{end}}{{if .HR}}<rect class="r" x="{{.X}}" y="{{.YR}}" width="{{.W}}" height="{{.HR}}"/>{{end}}{{if .HF}}<rect class="f" x="{{.X}}" y="{{.YF}}" width="{{.W}}" height="{{.HF}}"/>{{end}}</g>
 {{end}}<line class="axis" x1="0" y1="{{.Plot}}" x2="{{.Width}}" y2="{{.Plot}}" vector-effect="non-scaling-stroke"/>
 </svg>
 <p class="chart-dates"><span>{{.First}}</span><span>{{.Last}}</span></p>
-<p class="legend"><span class="key d"></span>delivered <span class="key r"></span>refused by the relay <span class="key f"></span>refused by Apple or Google · highest day: {{.Max}}</p>{{end}}
+<ul class="legend">
+  <li><span class="swatch d"></span>Delivered</li>
+  <li><span class="swatch r"></span>Refused by the relay</li>
+  <li><span class="swatch f"></span>Refused by Apple or Google</li>
+  <li>Highest day: {{.Max}}</li>
+</ul>
+<details class="table-view"><summary>Show as a table</summary>
+<div class="table-wrap"><table>
+  <thead><tr><th>Day</th><th class="num">Delivered</th><th class="num">Refused by the relay</th><th class="num">Refused by Apple or Google</th><th class="num">Total</th></tr></thead>
+  <tbody>{{range .Rows}}<tr><td>{{.Day}}</td><td class="num">{{.Delivered}}</td><td class="num">{{.Refused}}</td><td class="num">{{.Failed}}</td><td class="num">{{.Total}}</td></tr>{{end}}</tbody>
+</table></div>
+</details>{{end}}
 
 {{define "csrf"}}<input type="hidden" name="csrf" value="{{.}}">{{end}}

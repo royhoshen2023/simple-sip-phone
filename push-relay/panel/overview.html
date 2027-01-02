@@ -1,56 +1,65 @@
 {{define "content"}}{{with .Data}}
-<h1>Overview</h1>
-<div class="cards">
-  <section class="card">
-    <h2>Accounts</h2>
-    <p class="big">{{.Accounts}}</p>
-    <ul class="plain">
-      {{range .ByPlan}}<li><a href="/accounts?plan={{.Name}}">{{.Name}}</a>: {{.Accounts}}{{if .Limit}} <span class="muted">({{.Limit}} phones)</span>{{else}} <span class="muted">(any number of phones)</span>{{end}}</li>{{end}}
+<div class="head"><h1>Overview</h1></div>
+
+<div class="tiles">
+  <section class="tile">
+    <h2 class="tile-label">Accounts</h2>
+    <p class="tile-value">{{.Accounts}}</p>
+    <ul class="kv">
+      {{range .ByPlan}}<li><a href="/accounts?plan={{.Name}}">{{.Name}} <span class="muted">{{if .Limit}}{{.Limit}} phones{{else}}any number{{end}}</span></a><span>{{.Accounts}}</span></li>{{end}}
     </ul>
   </section>
-  <section class="card">
-    <h2>Phones</h2>
-    <p class="big">{{.Phones}}</p>
-    <ul class="plain">
-      <li>iPhone: {{.IPhones}}</li>
-      <li>Android: {{.Androids}}</li>
+  <section class="tile">
+    <h2 class="tile-label">Phones</h2>
+    <p class="tile-value">{{.Phones}}</p>
+    <ul class="kv">
+      <li><span>iPhone</span><span>{{.IPhones}}</span></li>
+      <li><span>Android</span><span>{{.Androids}}</span></li>
     </ul>
-    <p class="muted">Woken by the relay in the last 30 days.</p>
+    <p class="hint">Woken by the relay in the last 30 days.</p>
   </section>
-  <section class="card">
-    <h2>Pushes</h2>
-    <p class="big">{{.Today.Total}} <span class="unit">today</span></p>
-    <ul class="plain">
-      <li>7 days: {{.Week.Total}}</li>
-      <li>30 days: {{.Month.Total}} <span class="muted">({{.Month.Refused}} refused by the relay, {{.Month.Failed}} by Apple or Google)</span></li>
+  <section class="tile">
+    <h2 class="tile-label">Pushes today</h2>
+    <p class="tile-value">{{.Today.Total}}</p>
+    <ul class="kv">
+      <li><span>7 days</span><span>{{.Week.Total}}</span></li>
+      <li><span>30 days</span><span>{{.Month.Total}}</span></li>
     </ul>
+    <p class="hint">Refused in 30 days: {{.Month.Refused}} by the relay, {{.Month.Failed}} by Apple or Google.</p>
   </section>
-  <section class="card">
-    <h2>Without a key</h2>
-    <p class="big">{{.KeylessWeek}} <span class="unit">in 7 days</span></p>
-    <p>{{if .Cutoff}}Refused from <strong>{{.Cutoff}}</strong>{{else}}Accepted, with no end date{{end}} <span class="muted">({{.CutoffSource}})</span>.</p>
-    <p><a href="/settings">Settings</a></p>
+  <section class="tile">
+    <h2 class="tile-label">Without a key, 7 days</h2>
+    <p class="tile-value">{{.KeylessWeek}}</p>
+    <ul class="kv">
+      <li><span>{{if .Cutoff}}Refused from{{else}}Accepted{{end}}</span><span>{{if .Cutoff}}{{.Cutoff}}{{else}}no end date{{end}}</span></li>
+    </ul>
+    <p class="hint">{{.CutoffSource}} · <a href="/settings">Settings</a></p>
   </section>
 </div>
 
-<section>
-  <h2>Pushes, last 30 days</h2>
+<section class="card">
+  <div class="card-head"><h2>Pushes, last 30 days</h2></div>
   {{template "chart" .Chart}}
 </section>
 
-<section>
-  <h2>Needs a look</h2>
-  <ul class="plain states">
-    <li><a href="/accounts?state=unconfirmed">Not confirmed</a>: {{.Unconfirmed}}</li>
-    <li><a href="/accounts?state=over">Over their plan</a>: {{.Over}}</li>
-    <li><a href="/accounts?state=ending">Plan ends within 14 days</a>: {{.Ending}}</li>
-    <li><a href="/accounts?state=suspended">Suspended</a>: {{.Suspended}}</li>
+<section class="card">
+  <div class="card-head"><h2>Needs a look</h2></div>
+  <ul class="counts">
+    <li><a href="/accounts?state=unconfirmed">Not confirmed <b>{{.Unconfirmed}}</b></a></li>
+    <li><a href="/accounts?state=over">Over their plan <b>{{.Over}}</b></a></li>
+    <li><a href="/accounts?state=ending">Plan ends within 14 days <b>{{.Ending}}</b></a></li>
+    <li><a href="/accounts?state=suspended">Suspended <b>{{.Suspended}}</b></a></li>
   </ul>
   {{if .Attention}}
   <div class="table-wrap"><table class="list">
-    <thead><tr><th>#</th><th>PBX</th><th>Email</th><th>Plan</th><th>Phones</th><th>State</th></tr></thead>
+    <thead><tr><th>#</th><th>PBX</th><th>Email</th><th>Plan</th><th class="num">Phones</th><th>State</th></tr></thead>
     <tbody>{{range .Attention}}<tr>
-      <td data-label="#"><a href="/accounts/{{.A.ID}}">{{.A.ID}}</a></td><td data-label="PBX"><a href="/accounts/{{.A.ID}}">{{if .A.Label}}{{.A.Label}}{{else}}<span class="muted">no name</span>{{end}}</a></td><td data-label="Email">{{.A.Email}}</td><td data-label="Plan">{{.A.Plan}}</td><td data-label="Phones">{{.Phones}}</td><td data-label="State">{{template "tags" .Tags}}</td>
+      <td data-label="#"><a href="/accounts/{{.A.ID}}">{{.A.ID}}</a></td>
+      <td data-label="PBX"><a href="/accounts/{{.A.ID}}">{{if .A.Label}}{{.A.Label}}{{else}}<span class="muted">no name</span>{{end}}</a></td>
+      <td data-label="Email">{{.A.Email}}</td>
+      <td data-label="Plan">{{.A.Plan}}</td>
+      <td data-label="Phones" class="num">{{.Phones}}</td>
+      <td data-label="State">{{template "tags" .Tags}}</td>
     </tr>{{end}}</tbody>
   </table></div>
   {{else}}<p class="muted">Nothing needs a look.</p>{{end}}

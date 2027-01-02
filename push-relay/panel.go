@@ -290,9 +290,12 @@ func (p *panel) rows(now time.Time) ([]row, error) {
 	return rows, nil
 }
 
-// chart is a bar chart of daily pushes, drawn in SVG by the template.
+// chart is a bar chart of daily pushes, drawn in SVG by the template, with the same numbers as a
+// table under it. The SVG is stretched to the card's width and 160px high (panel.css), so a viewBox
+// unit is 160/Plot pixels high.
 type chart struct {
 	Bars               []bar
+	Rows               []chartRow // newest first, for the table view
 	Width, Plot        int
 	Max                int
 	First, Last, Label string
@@ -300,26 +303,63 @@ type chart struct {
 
 type bar struct {
 	X, W, YD, HD, YR, HR, YF, HF float64
+	HitX, HitW                   float64 // the hover area: the day's whole slot
 	Title                        string
 }
 
+type chartRow struct {
+	Day                               string
+	Delivered, Refused, Failed, Total int
+}
+
+const (
+	chartStep = 10.0 // viewBox units per day
+	chartBar  = 6.0  // the bar: 60% of the slot, the rest is air
+	chartPlot = 60.0 // viewBox height
+	chartGap  = 0.75 // 2px at 160px high: the surface gap between stacked parts
+	chartMin  = 0.4  // a part above zero is never thinner than about 1px
+)
+
 func makeChart(days []dayCount) chart {
-	const step, width, plot = 10.0, 8.0, 60.0
-	c := chart{Width: int(step) * len(days), Plot: int(plot)}
+	c := chart{Width: int(chartStep) * len(days), Plot: int(chartPlot)}
 	for _, d := range days {
 		c.Max = max(c.Max, d.total())
 	}
-	scale := plot / float64(max(c.Max, 1))
+	// Room for the two gaps, so the highest day reaches the top exactly.
+	scale := (chartPlot - 2*chartGap) / float64(max(c.Max, 1))
+	height := func(n int) float64 {
+		if n == 0 {
+			return 0
+		}
+		return max(float64(n)*scale, chartMin)
+	}
 	total := 0
 	for i, d := range days {
-		hd, hr, hf := float64(d.delivered)*scale, float64(d.refused)*scale, float64(d.failed)*scale
-		b := bar{X: float64(i)*step + 1, W: width, HD: hd, HR: hr, HF: hf}
-		b.YD = plot - hd
-		b.YR = b.YD - hr
-		b.YF = b.YR - hf
+		b := bar{X: float64(i)*chartStep + (chartStep-chartBar)/2, W: chartBar, HitX: float64(i) * chartStep, HitW: chartStep,
+			HD: height(d.delivered), HR: height(d.refused), HF: height(d.failed)}
+		// Stacked from the baseline: delivered, then refused by the relay, then by Apple or Google,
+		// each a gap above the part below it.
+		top := chartPlot
+		place := func(h float64) float64 {
+			if h == 0 {
+				return top
+			}
+			if top < chartPlot {
+				top -= chartGap
+			}
+			top -= h
+			return top
+		}
+		b.YD = place(b.HD)
+		b.YR = place(b.HR)
+		b.YF = place(b.HF)
 		b.Title = fmt.Sprintf("%s: %d delivered, %d refused by the relay, %d by Apple or Google", day(d.day), d.delivered, d.refused, d.failed)
 		c.Bars = append(c.Bars, b)
 		total += d.total()
+	}
+	for i := len(days) - 1; i >= 0; i-- {
+		d := days[i]
+		c.Rows = append(c.Rows, chartRow{day(d.day), d.delivered, d.refused, d.failed, d.total()})
 	}
 	if len(days) > 0 {
 		c.First, c.Last = day(days[0].day), day(days[len(days)-1].day)

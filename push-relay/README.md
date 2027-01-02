@@ -212,7 +212,7 @@ user `root` (make the `backup` folder first):
 /usr/local/bin/docker exec sippush-relay-1 /relay admin backup > /volume1/docker/SipPush/backup/relay-$(date +%F).db
 ```
 
-and include that folder in Hyper Backup. The admin panel's **Settings → Download a backup** gives the
+and include that folder in Hyper Backup. The admin panel's **Settings → Download backup** gives the
 same copy. To restore, stop the project, copy a backup over
 `relay.db` in the volume (`docker volume inspect sippush_relay-data` shows where it is: the project's name, then
 `_relay-data`), delete
@@ -246,8 +246,10 @@ Web pages for what the admin commands do, readable on a phone:
   a new key (shown once), delete (type its number).
 - **Add account:** for a PBX you manage: confirmed at once, its key shown once.
 - **Settings:** the keyless date and the plans, used at once, without a rebuild, instead of
-  `KEYLESS_UNTIL` and `PLANS` (**Use the .env value again** goes back to them). A plan that accounts are
-  on can't be removed. And **Download a backup**.
+  `KEYLESS_UNTIL` and `PLANS` (**Use it again**, beside the `.env` value, goes back to it). A plan that
+  accounts are on can't be removed. And **Download backup**.
+
+The panel follows the device's light or dark mode, and works on a phone.
 
 The panel runs in the relay on a second port, `ADMIN_LISTEN` (off while it's empty), which only
 cloudflared reaches: don't publish it. You open it at its own hostname, say `admin.example.com`, behind
