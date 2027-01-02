@@ -3,9 +3,12 @@
 # requests to the relay over the compose network. Setup: README.md.
 #
 # Three values are needed: APNS_KEY_ID, APNS_KEY and TUNNEL_TOKEN, plus FCM_SERVICE_ACCOUNT for
-# Android phones. Put them in a file named .env next to this one (see .env.example), or, on a NAS
-# where that's awkward, replace the ${...} below with the values themselves (keep this copy out of
-# git then).
+# Android phones, and the SMTP settings for account emails. Put them in a file named .env next to
+# this one (see .env.example), or, on a NAS where that's awkward, replace the ${...} below with the
+# values themselves (keep this copy out of git then).
+#
+# The relay's accounts live in the volume relay-data (one SQLite file). Back it up with
+#   docker exec sippush-relay-1 /relay admin backup > relay-backup.db
 services:
   relay:
     build: .
@@ -25,6 +28,22 @@ services:
       TOKEN_PER_MINUTE: ${TOKEN_PER_MINUTE:-20}
       CLIENT_BURST: ${CLIENT_BURST:-100}
       CLIENT_PER_MINUTE: ${CLIENT_PER_MINUTE:-300}
+      # Accounts: plans (name:phones, the first is the one PBXs get when they register; 0 phones: no
+      # limit), and the day pushes without a key stop working (empty: no end date yet).
+      PLANS: ${PLANS:-free:5,unlimited:0}
+      KEYLESS_UNTIL: ${KEYLESS_UNTIL:-}
+      ACCOUNT_BURST: ${ACCOUNT_BURST:-100}
+      ACCOUNT_PER_MINUTE: ${ACCOUNT_PER_MINUTE:-300}
+      # Emails that confirm a PBX's address, with links to PUBLIC_URL. Without SMTP_HOST, confirm
+      # accounts with "relay admin confirm".
+      PUBLIC_URL: ${PUBLIC_URL:-}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      MAIL_FROM: ${MAIL_FROM:-}
+    volumes:
+      - relay-data:/data
     read_only: true
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
@@ -41,3 +60,6 @@ services:
     read_only: true
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
+
+volumes:
+  relay-data:

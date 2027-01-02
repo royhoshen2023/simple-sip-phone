@@ -12,7 +12,9 @@ import (
 	"net"
 	"net/http"
 	"regexp"
+	"strconv"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -89,28 +91,67 @@ type relay struct {
 	apns           sender
 	fcm            fcmSender // nil without a Firebase service account: Android phones can't be reached
 	perToken       *limiter
-	perClient      *limiter
+	perClient      *limiter // per address: keyless pushes, bad keys and account calls
+	perKey         *limiter // per account: pushes with a key
+	perSignup      *limiter // registrations per address, and confirmation emails per account
+	perEmail       *limiter // emails per address
 	clientIPHeader string
 	log            *log.Logger
+
+	// Accounts (accounts.go). store is nil when they're off: keys are ignored then.
+	store        *store
+	mail         mailer    // nil without SMTP: accounts stay unconfirmed until "admin confirm"
+	keylessUntil time.Time // zero: pushes without a key are accepted, with no end date yet
+	publicURL    string    // for links in emails, e.g. https://push.example.com
+	now          func() time.Time
+	mails        sync.WaitGroup
 }
 
 func (rl *relay) routes() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("POST /v1/push", rl.handlePush)
+	mux.HandleFunc("GET /v1/info", rl.handleInfo)
+	rl.accountRoutes(mux)
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("content-type", "text/plain")
 		io.WriteString(w, "ok\n")
 	})
 	mux.HandleFunc("GET /{$}", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("content-type", "text/plain")
-		io.WriteString(w, "SipPhone push relay. PBXs with the ModuleSipPhonePush module post to /v1/push.\n")
+		io.WriteString(w, "SipPhone push relay. PBXs with the ModuleSipPhonePush module register on the module's page and post to /v1/push.\n")
 	})
 	return mux
 }
 
 func (rl *relay) handlePush(w http.ResponseWriter, r *http.Request) {
 	started := time.Now()
-	if !rl.perClient.allow(rl.clientIP(r)) {
+	// A PBX with a key is limited per account, so several PBXs behind one address don't share a limit.
+	var acct *account
+	checks := true
+	if key := bearer(r); key != "" && rl.store != nil {
+		a, err := rl.store.accountByKey(key, rl.clock())
+		switch {
+		case errors.Is(err, errNoAccount):
+			if !rl.perClient.allow(rl.clientIP(r)) {
+				reply(w, http.StatusTooManyRequests, "TooManyRequests")
+				return
+			}
+			reply(w, http.StatusUnauthorized, "BadKey")
+			return
+		case err != nil:
+			// Let the call ring: a storage problem shouldn't cost a call.
+			rl.log.Printf("account lookup failed, push sent without account checks: %v", err)
+			checks = false
+		default:
+			acct = a
+		}
+	}
+	if acct != nil {
+		if !rl.perKey.allow(strconv.FormatInt(acct.id, 10)) {
+			reply(w, http.StatusTooManyRequests, "TooManyRequests")
+			return
+		}
+	} else if !rl.perClient.allow(rl.clientIP(r)) {
 		reply(w, http.StatusTooManyRequests, "TooManyRequests")
 		return
 	}
@@ -136,10 +177,21 @@ func (rl *relay) handlePush(w http.ResponseWriter, r *http.Request) {
 		token = strings.ToLower(token) // APNs tokens are hex; FCM tokens are case-sensitive
 	}
 	digest := sha256.Sum256([]byte(token))
+	accountID := "-"
+	if acct != nil {
+		accountID = strconv.FormatInt(acct.id, 10)
+	}
 	if !rl.perToken.allow(hex.EncodeToString(digest[:])) {
 		reply(w, http.StatusTooManyRequests, "TooManyRequests")
-		rl.logPush(req, token, http.StatusTooManyRequests, "TooManyRequests (relay limit)", started)
+		rl.logPush(req, token, accountID, http.StatusTooManyRequests, "TooManyRequests (relay limit)", started)
 		return
+	}
+	if checks {
+		if status, reason := rl.checkPush(w, acct, token, req.provider()); status != 0 {
+			reply(w, status, reason)
+			rl.logPush(req, token, accountID, status, reason, started)
+			return
+		}
 	}
 
 	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
@@ -149,7 +201,7 @@ func (rl *relay) handlePush(w http.ResponseWriter, r *http.Request) {
 	if req.isFCM() {
 		if rl.fcm == nil {
 			reply(w, http.StatusServiceUnavailable, "FCMNotConfigured")
-			rl.logPush(req, token, http.StatusServiceUnavailable, "FCMNotConfigured (no Firebase service account)", started)
+			rl.logPush(req, token, accountID, http.StatusServiceUnavailable, "FCMNotConfigured (no Firebase service account)", started)
 			return
 		}
 		// FCM data values are strings; the same fields as the iPhone's push.
@@ -162,12 +214,40 @@ func (rl *relay) handlePush(w http.ResponseWriter, r *http.Request) {
 	}
 	if err != nil {
 		service := map[bool]string{false: "APNs", true: "FCM"}[req.isFCM()]
-		rl.log.Printf("push provider=%s token=%s… type=%s %s unreachable: %v", req.provider(), token[:8], req.Type, service, err)
+		rl.log.Printf("push provider=%s token=%s… account=%s type=%s %s unreachable: %v", req.provider(), token[:8], accountID, req.Type, service, err)
 		reply(w, http.StatusBadGateway, service+"Unreachable")
 		return
 	}
+	if acct != nil && tokenIsGone(res) {
+		// The app was removed or the token replaced: it no longer counts toward the plan.
+		if err := rl.store.forgetPhone(acct.id, token); err != nil {
+			rl.log.Printf("account=%d forgetting a phone failed: %v", acct.id, err)
+		}
+	}
 	reply(w, res.status, res.reason)
-	rl.logPush(req, token, res.status, res.reason, started)
+	rl.logPush(req, token, accountID, res.status, res.reason, started)
+}
+
+// tokenIsGone is true when APNs or FCM (in APNs terms) says the token will never work again.
+func tokenIsGone(res apnsResult) bool {
+	switch res.reason {
+	case "BadDeviceToken", "Unregistered", "DeviceTokenNotForTopic":
+		return true
+	}
+	return res.status == http.StatusGone
+}
+
+// handleInfo tells a PBX's module what the relay offers, before it has a key.
+func (rl *relay) handleInfo(w http.ResponseWriter, r *http.Request) {
+	info := map[string]any{"accounts": rl.store != nil}
+	if !rl.keylessUntil.IsZero() {
+		info["keylessUntil"] = rl.keylessUntil.UTC().Format(dateFormat)
+	}
+	if rl.store != nil {
+		p := rl.store.plans[0]
+		info["signupPlan"] = map[string]any{"name": p.name, "phoneLimit": p.phones}
+	}
+	writeJSON(w, http.StatusOK, info)
 }
 
 // clientIP is the PBX's address: Cloudflare's CF-Connecting-IP behind the tunnel, else the peer.
@@ -195,13 +275,13 @@ func (p *pushRequest) provider() string {
 	return "apns"
 }
 
-// logPush records the outcome without caller details, call id or IP.
-func (rl *relay) logPush(req pushRequest, token string, status int, reason string, started time.Time) {
+// logPush records the outcome without caller details, call id, IP or email: the account is a number.
+func (rl *relay) logPush(req pushRequest, token, accountID string, status int, reason string, started time.Time) {
 	if reason == "" {
 		reason = "-"
 	}
-	rl.log.Printf("push provider=%s token=%s… type=%s status=%d reason=%s ms=%d",
-		req.provider(), token[:8], req.Type, status, reason, time.Since(started).Milliseconds())
+	rl.log.Printf("push provider=%s token=%s… account=%s type=%s status=%d reason=%s ms=%d",
+		req.provider(), token[:8], accountID, req.Type, status, reason, time.Since(started).Milliseconds())
 }
 
 // reply answers like APNs does: the status code, and {"reason": …} unless it succeeded.

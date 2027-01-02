@@ -28,6 +28,51 @@ type config struct {
 	tokenPerMinute, clientPerMin  float64
 	// Firebase: the service account key (JSON or base64 of it) or its file; optional.
 	fcmAccount, fcmAccountFile, fcmURL string
+	accountBurst                       int
+	accountPerMinute                   float64
+	accounts                           accountConfig
+}
+
+// accountConfig is all the admin command needs, too: it runs without the push keys.
+type accountConfig struct {
+	off                                                  bool // ACCOUNTS=off: no database; keys are ignored and every push is keyless
+	dataDir                                              string
+	plans                                                []plan
+	keylessUntil                                         time.Time
+	publicURL                                            string
+	smtpHost, smtpPort, smtpUser, smtpPassword, mailFrom string
+}
+
+func loadAccountConfig() (accountConfig, error) {
+	c := accountConfig{
+		off:          strings.EqualFold(env("ACCOUNTS", "on"), "off"),
+		dataDir:      env("DATA_DIR", "/data"),
+		publicURL:    strings.TrimRight(env("PUBLIC_URL", ""), "/"),
+		smtpHost:     env("SMTP_HOST", ""),
+		smtpPort:     env("SMTP_PORT", "587"),
+		smtpUser:     env("SMTP_USER", ""),
+		smtpPassword: env("SMTP_PASSWORD", ""),
+		mailFrom:     env("MAIL_FROM", ""),
+	}
+	plans, err := parsePlans(env("PLANS", "free:5,unlimited:0"))
+	if err != nil {
+		return c, err
+	}
+	c.plans = plans
+	if v := env("KEYLESS_UNTIL", ""); v != "" {
+		day, err := time.Parse(dateFormat, v)
+		if err != nil {
+			return c, errors.New("KEYLESS_UNTIL must be a date like 2027-06-30: pushes without a key are refused from that day (UTC)")
+		}
+		c.keylessUntil = day
+	}
+	if c.publicURL != "" && !strings.HasPrefix(c.publicURL, "https://") {
+		return c, errors.New("PUBLIC_URL must start with https://, e.g. https://push.example.com")
+	}
+	if c.smtpHost != "" && (c.mailFrom == "" || c.publicURL == "") {
+		return c, errors.New("with SMTP_HOST, set MAIL_FROM (the sender) and PUBLIC_URL (the relay's https:// address, for the links in emails)")
+	}
+	return c, nil
 }
 
 func env(name, fallback string) string {
@@ -98,16 +143,35 @@ func loadConfig() (config, error) {
 		return c, err
 	}
 	c.tokenBurst, c.clientBurst = int(tokenBurst), int(clientBurst)
-	return c, nil
+	accountBurst, err := envNumber("ACCOUNT_BURST", 100)
+	if err != nil {
+		return c, err
+	}
+	if c.accountPerMinute, err = envNumber("ACCOUNT_PER_MINUTE", 300); err != nil {
+		return c, err
+	}
+	c.accountBurst = int(accountBurst)
+	c.accounts, err = loadAccountConfig()
+	return c, err
 }
 
 func main() {
 	healthcheck := flag.Bool("healthcheck", false, "check that the relay on LISTEN answers, for Docker's HEALTHCHECK")
+	flag.Usage = func() {
+		fmt.Fprintln(flag.CommandLine.Output(), "usage: relay [-healthcheck] | relay admin <command> (relay admin help)")
+	}
 	flag.Parse()
 	logger := log.New(os.Stdout, "", log.LstdFlags|log.LUTC)
 
 	if *healthcheck {
 		os.Exit(runHealthcheck(env("LISTEN", ":8080")))
+	}
+	if flag.Arg(0) == "admin" {
+		os.Exit(runAdmin(flag.Args()[1:], os.Stdout, os.Stderr))
+	}
+	if flag.NArg() > 0 {
+		flag.Usage()
+		os.Exit(2)
 	}
 
 	cfg, err := loadConfig()
@@ -129,8 +193,39 @@ func main() {
 			cfg.productionURL, cfg.sandboxURL, nil),
 		perToken:       newLimiter(cfg.tokenBurst, cfg.tokenPerMinute),
 		perClient:      newLimiter(cfg.clientBurst, cfg.clientPerMin),
+		perKey:         newLimiter(cfg.accountBurst, cfg.accountPerMinute),
+		perSignup:      newLimiter(signupBurst, signupPerMinute),
+		perEmail:       newLimiter(emailBurst, emailPerMinute),
 		clientIPHeader: cfg.clientIPHeader,
 		log:            logger,
+		keylessUntil:   cfg.accounts.keylessUntil,
+		publicURL:      cfg.accounts.publicURL,
+	}
+	accounts := "accounts off (ACCOUNTS=off): keys are ignored"
+	if !cfg.accounts.off {
+		st, err := openStore(cfg.accounts.dataDir, cfg.accounts.plans)
+		if err != nil {
+			logger.Fatalf("accounts: can't open the database in %s (%v). Mount a writable volume there "+
+				"(docker-compose.yml does), or set ACCOUNTS=off to run without accounts.", cfg.accounts.dataDir, err)
+		}
+		defer st.close()
+		rl.store = st
+		accounts = "accounts in " + cfg.accounts.dataDir + ", plans " + planList(cfg.accounts.plans)
+		if cfg.accounts.smtpHost != "" {
+			m, err := newSMTPMailer(cfg.accounts.smtpHost, cfg.accounts.smtpPort, cfg.accounts.smtpUser,
+				cfg.accounts.smtpPassword, cfg.accounts.mailFrom)
+			if err != nil {
+				logger.Fatal(err)
+			}
+			rl.mail = m
+			accounts += ", email via " + cfg.accounts.smtpHost
+		} else {
+			accounts += ", no email (no SMTP_HOST): confirm accounts with \"relay admin confirm\""
+		}
+	}
+	keyless := "pushes without a key: accepted"
+	if !cfg.accounts.keylessUntil.IsZero() {
+		keyless = "pushes without a key: accepted until " + cfg.accounts.keylessUntil.Format(dateFormat) + ", refused from then"
 	}
 	android := "Android off (no FCM_SERVICE_ACCOUNT)"
 	if account != nil {
@@ -138,9 +233,15 @@ func main() {
 		android = "Firebase project " + account.ProjectID
 	}
 	go func() {
-		for range time.Tick(time.Minute) {
-			rl.perToken.sweep()
-			rl.perClient.sweep()
+		for tick := range time.Tick(time.Minute) {
+			for _, l := range []*limiter{rl.perToken, rl.perClient, rl.perKey, rl.perSignup, rl.perEmail} {
+				l.sweep()
+			}
+			if rl.store != nil && tick.Minute() == 0 {
+				if err := rl.store.tidy(time.Now()); err != nil {
+					logger.Printf("accounts: tidying up failed: %v", err)
+				}
+			}
 		}
 	}()
 
@@ -163,10 +264,31 @@ func main() {
 	}()
 
 	logger.Printf("SipPhone push relay on %s: topic %s, team %s, key %s; %s", cfg.listen, cfg.topic, cfg.teamID, cfg.keyID, android)
+	logger.Printf("%s; %s", accounts, keyless)
 	if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
 		logger.Fatal(err)
 	}
+	rl.mails.Wait()
 	logger.Print("stopped")
+}
+
+// Registrations per address and confirmation emails per account: 5 at once, then 6 an hour.
+// Emails per address: 3 at once, then 3 an hour.
+const (
+	signupBurst, signupPerMinute = 5, 0.1
+	emailBurst, emailPerMinute   = 3, 0.05
+)
+
+func planList(plans []plan) string {
+	var parts []string
+	for _, p := range plans {
+		if p.phones == 0 {
+			parts = append(parts, p.name+" (any number of phones)")
+		} else {
+			parts = append(parts, fmt.Sprintf("%s (%d phones)", p.name, p.phones))
+		}
+	}
+	return strings.Join(parts, ", ")
 }
 
 func runHealthcheck(listen string) int {
