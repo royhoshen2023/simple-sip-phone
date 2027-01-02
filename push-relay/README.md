@@ -175,22 +175,26 @@ docker exec sippush-relay-1 /relay admin list
 | `delete <id>` | Delete it, with its key and phones |
 | `backup` | Write a consistent copy of the database to standard output |
 
-On a Synology, run them over SSH with `sudo` in front. (Container Manager's terminal needs a shell,
-which the image doesn't have.) Or, without SSH, use a **Task Scheduler** task: Control Panel → Task
-Scheduler → Create → Triggered Task → User-defined script, user `root`, with the command writing to
-a file, then **Run** it and open the file in File Station:
+On a Synology, Docker needs root. Without it, the command fails with `permission denied while trying
+to connect to the Docker daemon socket at unix:///var/run/docker.sock`. Over SSH, put `sudo` in front:
+`sudo docker exec sippush-relay-1 /relay admin list`. Container Manager's terminal won't do, since it
+needs a shell and the image has none. Or, without SSH, use a **Task Scheduler** task: Control Panel → Task
+Scheduler → Create → Triggered Task → User-defined script. On its **General** tab the user must be
+`root`. Give docker's full path, since scheduled tasks may not find it, and write to a file, then
+**Run** the task and open the file in File Station. `/volume1/docker/SipPush` stands for the relay's
+project folder:
 
 ```bash
-docker exec sippush-relay-1 /relay admin list > /volume1/docker/SipPush/accounts.txt 2>&1
+/usr/local/bin/docker exec sippush-relay-1 /relay admin list > /volume1/docker/SipPush/accounts.txt 2>&1
 ```
 
 ### Backups
 
-The database is the relay's only state. Back it up daily, e.g. with a scheduled Task Scheduler task
-(make the `backup` folder first):
+The database is the relay's only state. Back it up daily, e.g. with a scheduled Task Scheduler task,
+user `root` (make the `backup` folder first):
 
 ```bash
-docker exec sippush-relay-1 /relay admin backup > /volume1/docker/SipPush/backup/relay-$(date +%F).db
+/usr/local/bin/docker exec sippush-relay-1 /relay admin backup > /volume1/docker/SipPush/backup/relay-$(date +%F).db
 ```
 
 and include that folder in Hyper Backup. To restore, stop the project, copy a backup over
