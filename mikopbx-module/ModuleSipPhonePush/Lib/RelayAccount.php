@@ -127,8 +127,18 @@ final class RelayAccount
         if (filter_var($email, FILTER_VALIDATE_EMAIL) === false) {
             return self::fail('module_sipphonepush_RelayErrEmail');
         }
-        if ($this->key() !== '') {
-            return self::fail('module_sipphonepush_RelayErrAlready');
+        $old = $this->key();
+        if ($old !== '') {
+            // A key the relay no longer knows (its account was deleted, or the relay lost its accounts)
+            // doesn't stand in the way: the page offers Register in that state, and a new account
+            // replaces the dead key. A key the relay still knows does.
+            [$code, $json, $error] = $this->call('GET', '/v1/account', null, $old);
+            if ($code === 200) {
+                return self::fail('module_sipphonepush_RelayErrAlready');
+            }
+            if ($code !== 401) {
+                return $this->failFrom($code, $json, $error);
+            }
         }
         [$code, $json, $error] = $this->call('POST', '/v1/accounts', ['email' => $email, 'label' => self::pbxLabel()]);
         $key = (string)($json['key'] ?? '');
