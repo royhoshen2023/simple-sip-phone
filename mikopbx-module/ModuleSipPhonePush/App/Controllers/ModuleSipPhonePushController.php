@@ -7,6 +7,7 @@ use MikoPBX\AdminCabinet\Providers\AssetProvider;
 use MikoPBX\Common\Models\Extensions;
 use Modules\ModuleSipPhonePush\App\Forms\ModuleSipPhonePushForm;
 use Modules\ModuleSipPhonePush\Lib\RecordingAccess;
+use Modules\ModuleSipPhonePush\Lib\RelayAccount;
 use Modules\ModuleSipPhonePush\Lib\SetupLink;
 use Modules\ModuleSipPhonePush\Models\ModuleSipPhonePush;
 use Modules\ModuleSipPhonePush\Models\PushTokens;
@@ -128,6 +129,62 @@ class ModuleSipPhonePushController extends BaseController
         $this->view->text = $result['message'];
         $this->view->transport = $result['transport'];
         $this->view->note = $result['note'];
+    }
+
+    /**
+     * Push relay account (AJAX from the settings page, signed in as an admin only). The page asks for the
+     * status when it opens; each button posts one of these. All answer {success, ...} or
+     * {success: false, error}. See Lib/RelayAccount.
+     */
+    public function relayStatusAction(): void
+    {
+        $this->relayAnswer(fn(RelayAccount $account) => $account->status());
+    }
+
+    public function relayRegisterAction(): void
+    {
+        $this->relayAnswer(fn(RelayAccount $account) => $account->register((string)$this->request->getPost('email')));
+    }
+
+    public function relaySendLinkAction(): void
+    {
+        $this->relayAnswer(fn(RelayAccount $account) => $account->sendLink((string)$this->request->getPost('email')));
+    }
+
+    public function relayNewKeyAction(): void
+    {
+        $this->relayAnswer(fn(RelayAccount $account) => $account->newKey());
+    }
+
+    public function relayUseKeyAction(): void
+    {
+        $this->relayAnswer(fn(RelayAccount $account) => $account->useKey((string)$this->request->getPost('key')));
+    }
+
+    public function relayRemoveAction(): void
+    {
+        $this->relayAnswer(fn(RelayAccount $account) => $account->remove());
+    }
+
+    private function relayAnswer(callable $action): void
+    {
+        if (!$this->request->isPost()) {
+            return;
+        }
+        $account = new RelayAccount();
+        $result = $action($account);
+        $this->view->success = $result['ok'];
+        if (!$result['ok']) {
+            $this->view->error = $this->translation->_($result['error'], [
+                'relay'  => $account->relayUrl(),
+                'detail' => $result['detail'] ?? '',
+            ]);
+            return;
+        }
+        unset($result['ok']);
+        foreach ($result as $name => $value) {
+            $this->view->$name = $value;
+        }
     }
 
     /**

@@ -53,6 +53,28 @@ class ModuleSipPhonePush extends ModulesModelsBase
     public $relay_url;
 
     /**
+     * This PBX's key for the push relay (Lib/RelayAccount), from Register this PBX on the module's page.
+     * Never shown on the page: the relay keeps only its hash.
+     *
+     * @Column(type="string", nullable=true)
+     */
+    public $relay_key;
+
+    /**
+     * The relay address relay_key is for: the key is sent only there.
+     *
+     * @Column(type="string", nullable=true)
+     */
+    public $relay_key_url;
+
+    /**
+     * The email address this PBX registered with, to fill in the page's fields.
+     *
+     * @Column(type="string", nullable=true)
+     */
+    public $relay_email;
+
+    /**
      * Seconds to wait for the woken phone to re-register before dialing
      *
      * @Column(type="integer", default="10", nullable=true)

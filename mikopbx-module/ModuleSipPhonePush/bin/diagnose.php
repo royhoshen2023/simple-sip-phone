@@ -15,6 +15,7 @@ use Modules\ModuleSipPhonePush\Lib\AsteriskCli;
 use Modules\ModuleSipPhonePush\Lib\DoNotDisturb;
 use Modules\ModuleSipPhonePush\Lib\PushSender;
 use Modules\ModuleSipPhonePush\Lib\RecordingAccess;
+use Modules\ModuleSipPhonePush\Lib\RelayAccount;
 use Modules\ModuleSipPhonePush\Lib\SipPhonePushConf;
 use Modules\ModuleSipPhonePush\Lib\WakeState;
 
@@ -68,6 +69,22 @@ if ($sender->mode() === 'relay') {
     line('PHP libcurl HTTP/2', $http2 ? 'yes' : 'no (the bundled helper is used)');
     line('CPU', php_uname('m'));
     line('apns-send helper', PushSender::helperPath() ?? 'MISSING');
+}
+// Android phones always use the relay, so its account matters in both modes.
+$account = (new RelayAccount())->status();
+line('Relay account', match ($account['state']) {
+    'registered'   => sprintf('account %d, plan %s, %s, email %s%s', $account['account'], $account['plan'],
+        $account['phoneLimit'] > 0 ? "{$account['phones']} of {$account['phoneLimit']} phones" : "{$account['phones']} phones",
+        $account['confirmed'] ? 'confirmed' : 'NOT confirmed', $account['suspended'] ? ', SUSPENDED' : ''),
+    'unregistered' => 'not registered: ' . ($account['keylessUntil'] !== ''
+        ? "pushes work without it until {$account['keylessUntil']}"
+        : 'pushes work without it for now') . ' (module page, Push relay account)',
+    'bad-key'      => 'the relay doesn\'t know the stored key: register again on the module page',
+    'no-accounts'  => 'none needed (this relay has no accounts)',
+    default        => "unknown: the relay couldn't be asked ({$account['detail']})",
+});
+foreach ($account['notices'] ?? [] as $notice) {
+    line('  relay says', $notice);
 }
 line('Module overrides hook', method_exists(SipPhonePushConf::class, 'overridePJSIPOptions') ? 'present' : 'MISSING');
 line('Dialplan', SipPhonePushConf::dialplanIsCurrent()

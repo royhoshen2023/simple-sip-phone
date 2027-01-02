@@ -3,6 +3,22 @@
 Download a version from the [Releases page](https://github.com/royhoshen2023/simple-sip-phone/releases/latest).
 Install it in MikoPBX under **Modules → Install from file**, then enable it. An update keeps its settings.
 
+## 1.14.0
+
+- **Push relay account.** A new **Push relay account** section on the module's page registers this PBX
+  with the SipPhone push relay: enter an email address and choose **Register this PBX**, then confirm the
+  address with the link the relay emails you. The module keeps the relay's key and sends it with every
+  push. The section shows the account's plan and how many phones the relay woke for this PBX (the free
+  plan covers 5), with **Resend the link**, **Change email**, **New key**, **Remove registration** and
+  **Use a key**. It's also there with your own Apple key, since Android phones always use the relay.
+- Pushes keep working without registering until the relay's cut-off date, which the page and the log
+  show once it's set. After that, the phones of a PBX that isn't registered ring only while the app is
+  open.
+- When the relay refuses a push for an account reason, the log says what to do, e.g. `KeyRequired (the
+  relay needs this PBX registered: …)`. The relay's notes about the account go in the log at most every
+  6 hours, and in a warning at the top of the module's page.
+- `diagnose.php` shows the **Relay account**: plan, phones, confirmed, or the keyless date.
+
 ## 1.13.0
 
 - **Android phones.** The module also wakes the SipPhone Android app (now being tested) for calls, the same

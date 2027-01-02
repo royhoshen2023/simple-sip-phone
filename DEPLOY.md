@@ -103,6 +103,13 @@ update the relay on the NAS (with `FCM_SERVICE_ACCOUNT` in its `.env`, see
 [push-relay/README.md](push-relay/README.md)) before tagging `module-v1.13.0`. iPhone pushes are the
 same as before and work with either relay.
 
+**1.14.0 (relay accounts) needs the relay with accounts first.** Update the relay on the NAS (upload
+`go.sum` and the new `docker-compose.yml` too, and add `PUBLIC_URL` and the SMTP settings to its `.env`,
+see "Accounts" in [push-relay/README.md](push-relay/README.md)), leaving `KEYLESS_UNTIL` unset so nothing
+changes for PBXs. Then tag `module-v1.14.0`, register your own PBX on the module's page, and give it the
+`unlimited` plan with `docker exec sippush-relay-1 /relay admin plan <id> unlimited`; do the same for the
+App Review PBX. Set `KEYLESS_UNTIL` only once you've announced the date.
+
 If a tag was pushed but no release appeared (Actions shows no "Module release" run for it), delete
 the tag and push it again on the latest `main`:
 ```bash

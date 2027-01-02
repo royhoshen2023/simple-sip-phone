@@ -202,7 +202,172 @@ var SipPhoneSetupLinks = {
 	},
 };
 
+// "Push relay account": this PBX's registration with the SipPhone push relay (the relay* actions, see
+// Lib/RelayAccount). The page asks for the status when it opens, and again after each button.
+var SipPhoneRelayAccount = {
+	url: function (action) {
+		return globalRootUrl + 'module-sip-phone-push/module-sip-phone-push/' + action;
+	},
+
+	// A translation with its %name% placeholders filled in.
+	t: function (key, values) {
+		var text = globalTranslate[key] || key;
+		$.each(values || {}, function (name, value) {
+			text = text.split('%' + name + '%').join(String(value));
+		});
+		return text;
+	},
+
+	initialize: function () {
+		if (!$('#relay-account').length) {
+			return;
+		}
+		var self = SipPhoneRelayAccount;
+		$('#relay-register-button').on('click', function () {
+			self.post('relayRegister', { email: String($('#relay_register_email').val() || '').trim() }, $(this), function (response) {
+				return response.emailSending ? 'module_sipphonepush_RelayRegistered' : 'module_sipphonepush_RelayRegisteredNoEmail';
+			});
+		});
+		$('#relay-use-key-toggle').on('click', function () {
+			$('#relay-use-key').toggle();
+		});
+		$('#relay-use-key-button').on('click', function () {
+			self.post('relayUseKey', { key: String($('#relay_key_input').val() || '').trim() }, $(this), function () {
+				$('#relay_key_input').val('');
+				return 'module_sipphonepush_RelayKeyUsed';
+			});
+		});
+		$('#relay-resend-button').on('click', function () {
+			self.post('relaySendLink', { email: $('#relay-account-email').text() }, $(this), function () {
+				return 'module_sipphonepush_RelayLinkSent';
+			});
+		});
+		$('#relay-change-email-toggle').on('click', function () {
+			$('#relay-change-email').toggle();
+		});
+		$('#relay-change-email-button').on('click', function () {
+			self.post('relaySendLink', { email: String($('#relay_new_email').val() || '').trim() }, $(this), function () {
+				$('#relay_new_email').val('');
+				$('#relay-change-email').hide();
+				return 'module_sipphonepush_RelayLinkSentNew';
+			});
+		});
+		$('#relay-new-key-button').on('click', function () {
+			if (window.confirm(self.t('module_sipphonepush_RelayNewKeyConfirm'))) {
+				self.post('relayNewKey', {}, $(this), function () {
+					return 'module_sipphonepush_RelayNewKeyDone';
+				});
+			}
+		});
+		$('#relay-remove-button').on('click', function () {
+			if (window.confirm(self.t('module_sipphonepush_RelayRemoveConfirm'))) {
+				self.post('relayRemove', {}, $(this), function () {
+					return 'module_sipphonepush_RelayRemoved';
+				});
+			}
+		});
+		self.load();
+	},
+
+	load: function () {
+		$('#relay-account-loading').show();
+		$.ajax({ url: SipPhoneRelayAccount.url('relayStatus'), method: 'POST', dataType: 'json' })
+			.done(SipPhoneRelayAccount.show)
+			.fail(function () {
+				SipPhoneRelayAccount.show(null);
+			})
+			.always(function () {
+				$('#relay-account-loading').hide();
+			});
+	},
+
+	list: function ($list, items) {
+		$list.empty();
+		$.each(items, function (i, item) {
+			$list.append($('<li></li>').text(item));
+		});
+	},
+
+	show: function (s) {
+		var self = SipPhoneRelayAccount;
+		var banner = [];
+		$('#relay-register, #relay-registered, #relay-account-state').hide();
+		if (!s || s.success !== true) {
+			$('#relay-account-state').text(self.t('module_sipphonepush_RelayStatusFailed')).show();
+			return;
+		}
+		if (s.state === 'registered') {
+			$('#relay-account-email').text(s.email);
+			$('#relay-account-confirmed').empty().append($('<span class="ui mini label"></span>')
+				.addClass(s.confirmed ? 'green' : 'orange')
+				.text(self.t(s.confirmed ? 'module_sipphonepush_RelayConfirmed' : 'module_sipphonepush_RelayNotConfirmed')));
+			$('#relay-account-plan').text(s.plan + (s.suspended ? ' (' + self.t('module_sipphonepush_RelaySuspended') + ')' : ''));
+			$('#relay-account-phones').text(s.phoneLimit > 0
+				? self.t('module_sipphonepush_RelayPhonesOf', { phones: s.phones, limit: s.phoneLimit })
+				: self.t('module_sipphonepush_RelayPhonesAny', { phones: s.phones }));
+			self.list($('#relay-account-notices ul'), s.notices || []);
+			$('#relay-account-notices').toggle((s.notices || []).length > 0);
+			$('#relay-resend-button').toggle(!s.confirmed);
+			banner = s.notices || [];
+			$('#relay-registered').show();
+		} else if (s.state === 'unregistered' || s.state === 'bad-key') {
+			var parts = [];
+			if (s.state === 'bad-key') {
+				parts.push(self.t('module_sipphonepush_RelayBadKey'));
+			}
+			if (s.otherRelay) {
+				parts.push(self.t('module_sipphonepush_RelayOtherRelay', { relay: s.otherRelay }));
+			}
+			parts.push(s.signupPhones > 0
+				? self.t('module_sipphonepush_RelayRegisterText', { phones: s.signupPhones })
+				: self.t('module_sipphonepush_RelayRegisterTextAny'));
+			parts.push(s.keylessUntil
+				? self.t('module_sipphonepush_RelayKeylessUntil', { date: s.keylessUntil })
+				: self.t('module_sipphonepush_RelayKeylessOpen'));
+			$('#relay-register-text').text(parts.join(' '));
+			if (!$('#relay_register_email').val() && s.email) {
+				$('#relay_register_email').val(s.email);
+			}
+			if (s.state === 'bad-key') {
+				banner.push(self.t('module_sipphonepush_RelayBadKey'));
+			} else if (s.keylessUntil) {
+				banner.push(self.t('module_sipphonepush_RelayBannerKeyless', { date: s.keylessUntil }));
+			}
+			$('#relay-register').show();
+		} else if (s.state === 'no-accounts') {
+			$('#relay-account-state').text(self.t('module_sipphonepush_RelayNoAccounts', { relay: s.relay })).show();
+		} else {
+			$('#relay-account-state').text(self.t('module_sipphonepush_RelayUnreachable', { relay: s.relay, detail: s.detail || '' })).show();
+		}
+		self.list($('#relay-account-banner-list'), banner);
+		$('#relay-account-banner').toggle(banner.length > 0);
+	},
+
+	// Posts one button's action; on success shows the message doneKey(response) names and reloads the status.
+	post: function (action, data, $button, doneKey) {
+		$('#relay-account-error, #relay-account-done').hide();
+		$button.addClass('loading disabled');
+		$.ajax({ url: SipPhoneRelayAccount.url(action), method: 'POST', dataType: 'json', data: data })
+			.done(function (response) {
+				if (!response || response.success !== true) {
+					$('#relay-account-error').text(response && response.error ? response.error
+						: SipPhoneRelayAccount.t('module_sipphonepush_RelayStatusFailed')).show();
+					return;
+				}
+				$('#relay-account-done').text(SipPhoneRelayAccount.t(doneKey(response))).show();
+				SipPhoneRelayAccount.load();
+			})
+			.fail(function () {
+				$('#relay-account-error').text(SipPhoneRelayAccount.t('module_sipphonepush_RelayStatusFailed')).show();
+			})
+			.always(function () {
+				$button.removeClass('loading disabled');
+			});
+	},
+};
+
 $(document).ready(function () {
 	ModuleSipPhonePush.initialize();
 	SipPhoneSetupLinks.initialize();
+	SipPhoneRelayAccount.initialize();
 });

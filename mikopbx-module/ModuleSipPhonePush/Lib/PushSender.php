@@ -439,6 +439,10 @@ class PushSender
         }
         $short = substr($target['token'], 0, 8);
         $via = $relay ? 'Push relay' : 'APNs';
+        $hint = $relay ? self::relayHint($reason) : '';
+        if ($hint !== '') {
+            $this->lastResult .= " ({$hint})";
+        }
         SystemMessages::sysLogMsg(self::LOG_TAG, "{$via} refused push to {$short}…: {$this->lastResult}", LOG_WARNING);
 
         if (!$relay && ($reason === 'ExpiredProviderToken' || $reason === 'InvalidProviderToken')) {
@@ -473,6 +477,47 @@ class PushSender
     }
 
     // MARK: - Push relay
+
+    /** What to do about the relay's own refusals (push-relay/README.md, "API"), for the log. */
+    public static function relayHint(string $reason): string
+    {
+        return match ($reason) {
+            'KeyRequired'       => 'the relay needs this PBX registered: Simple Sip Phone module page, Push relay account, Register this PBX',
+            'BadKey'            => 'the relay doesn\'t know this PBX\'s key: register again, or use a key, under Push relay account on the module page',
+            'PlanLimit'         => 'this phone is beyond the PBX\'s relay plan: see Push relay account on the module page',
+            'EmailNotConfirmed' => 'confirm the relay account with the link it emailed, or Resend, under Push relay account on the module page',
+            'Suspended'         => 'the relay account is suspended',
+            default             => '',
+        };
+    }
+
+    /** This PBX's relay key for the relay in use, or '' (pushes go without one). */
+    public function relayKey(): string
+    {
+        return RelayAccount::keyFor($this->settings, $this->relayUrl());
+    }
+
+    /**
+     * Logs what the relay says about this PBX's account (its Relay-Notice header): once, then again
+     * only when it changes or after 6 hours, so every call doesn't repeat it.
+     */
+    private static function noteRelayNotice(string $notice): void
+    {
+        $file = sys_get_temp_dir() . '/sipphone-push-relay-notice';
+        $last = is_file($file) ? (string)@file_get_contents($file) : '';
+        [$at, $text] = array_pad(explode("\n", $last, 2), 2, '');
+        if ($notice === '') {
+            if ($last !== '') {
+                @unlink($file);
+            }
+            return;
+        }
+        if ($text === $notice && time() - (int)$at < 6 * 3600) {
+            return;
+        }
+        @file_put_contents($file, time() . "\n" . $notice);
+        SystemMessages::sysLogMsg(self::LOG_TAG, "Push relay: {$notice}", LOG_WARNING);
+    }
 
     /**
      * Posts the push to the relay, with the caller details encrypted for the phone. The relay
@@ -517,14 +562,27 @@ class PushSender
             'enc'    => $enc,
         ];
 
+        $headers = ['content-type: application/json', 'user-agent: ModuleSipPhonePush'];
+        $key = $this->relayKey();
+        if ($key !== '') {
+            $headers[] = 'authorization: Bearer ' . $key;
+        }
+        $notice = '';
         $ch = curl_init($this->relayUrl() . '/v1/push');
         curl_setopt_array($ch, [
             CURLOPT_POST           => true,
             CURLOPT_POSTFIELDS     => (string)json_encode($request),
-            CURLOPT_HTTPHEADER     => ['content-type: application/json', 'user-agent: ModuleSipPhonePush'],
+            CURLOPT_HTTPHEADER     => $headers,
             CURLOPT_RETURNTRANSFER => true,
             CURLOPT_CONNECTTIMEOUT => 3,
             CURLOPT_TIMEOUT        => 8,
+            // The relay's notes about this PBX's account, e.g. the day pushes without a key stop working.
+            CURLOPT_HEADERFUNCTION => static function ($ch, string $line) use (&$notice): int {
+                if (stripos($line, 'relay-notice:') === 0) {
+                    $notice = trim(substr($line, strlen('relay-notice:')));
+                }
+                return strlen($line);
+            },
         ]);
         $body = curl_exec($ch);
         $code = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
@@ -532,6 +590,9 @@ class PushSender
         curl_close($ch);
         if ($code === 0 && $error === '') {
             $error = 'push relay unreachable';
+        }
+        if ($code > 0) {
+            self::noteRelayNotice($notice);
         }
         return [$code, (string)$body, $error];
     }

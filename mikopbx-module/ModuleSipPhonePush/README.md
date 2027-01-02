@@ -26,6 +26,22 @@ time, and the app ignores pushes that don't decrypt. If you build the app yourse
 account, choose **This PBX, with my own Apple APNs key** instead, and the PBX sends straight to Apple
 as before. Modules upgraded from 1.4 that already have a key stored keep using it.
 
+**Push relay account (v1.14.0):** the relay serves PBXs that register with it. Under **Push relay
+account** on the module's page, enter an email address you read and choose **Register this PBX**. The
+relay answers with a key, which the module keeps (it never shows it again) and sends with every push,
+and emails a link: open it and choose **Confirm** within 14 days. The section then shows the account's
+plan and how many phones the relay woke for this PBX in the last 30 days; the free plan covers 5.
+- Until the relay's cut-off date, pushes also work without registering. The page and the log say when
+  that ends, and from then on an unregistered PBX's phones ring only while the app is open.
+- With more phones than the plan, all keep ringing for 14 days, with a warning on the page; after that,
+  the ones beyond the plan ring only while the app is open.
+- **Resend the link**, **Change email**, **New key** (the old key stops working) and **Remove
+  registration** are in the same section. **Use a key** takes a key the relay's operator gave you.
+- The key belongs to the relay address it was made for: with another **Relay address**, register there.
+- The relay learns the email address, the PBX's name (from **General settings**) and, to count the
+  phones, a hash of each phone's push token. It still can't read who's calling.
+- The section always shows, also with your own Apple key, because Android phones always use the relay.
+
 **Android (v1.13.0):** the SipPhone Android app registers with `pn-provider=fcm`, its Firebase Cloud
 Messaging token in `pn-prid` and the app's Firebase project id in `pn-param`. The module wakes it the
 same way, with an FCM data message carrying the same encrypted box. These always go through the relay,
@@ -165,9 +181,10 @@ https://www.simplesipphone.app/setup/#v=1&s=<server>&u=<extension>&p=<SIP passwo
    ```
 2. In MikoPBX open **Modules → Install from file** and upload the zip, then enable it. An update keeps
    the module's settings.
-3. Open the module's page. **Send pushes via** is already **SipPhone push relay**: nothing to enter.
-   (Only with your own build of the app: choose your own key, enter your **Team ID** and the key's
-   **Key ID**, and paste the contents of the `.p8` file.) Save.
+3. Open the module's page. **Send pushes via** is already **SipPhone push relay**. (Only with your own
+   build of the app: choose your own key, enter your **Team ID** and the key's **Key ID**, and paste the
+   contents of the `.p8` file, then Save.) Under **Push relay account**, enter your email address,
+   choose **Register this PBX**, and confirm the address with the link the relay emails you.
 4. Open the SipPhone app on the iPhone and register. Within a minute the device appears under
    **Devices with push enabled**.
 
@@ -195,6 +212,10 @@ MikoPBX's system log (**System → System logs**, file `messages`) has lines tag
 - `Push relay refused push … push relay unreachable` (or a curl error): the PBX can't reach the relay
   over HTTPS. `diagnose.php` shows **Relay reachable**.
 - `Push relay refused push … TooManyRequests`: the relay's limit per phone or per PBX was hit.
+- `Push relay refused push … KeyRequired`, `BadKey`, `EmailNotConfirmed`, `PlanLimit` or `Suspended`: the
+  relay's account rules; the line ends with what to do, and **Push relay account** on the module's page
+  shows the account. `Push relay: …` lines are the relay's notes about the account (at most every 6 hours).
+  `diagnose.php` shows it as **Relay account**.
 - `… has no SIP password to encrypt the push with`: the extension has no SIP password set.
 - `APNs refused push … BadDeviceToken` (or `Push relay refused push … BadDeviceToken`): the build type
   and APNs environment don't match. Xcode builds use the sandbox; TestFlight and App Store builds use
