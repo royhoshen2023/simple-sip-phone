@@ -236,7 +236,7 @@ td:first-child { font-weight: 600; width: 32%; }
 .contact { max-width: 860px; margin: 0 auto; background: var(--gradient); color: #fff; border-radius: 22px; padding: 34px 36px; }
 .contact p { opacity: .92; max-width: 40em; }
 .contact .admin-actions { margin-top: 18px; }
-.contact a.on-dark { color: #fff; text-decoration: underline; }
+.contact a.on-dark, .admin a.on-dark { color: #fff; text-decoration: underline; }
 
 /* Footer */
 .footer { border-top: 1px solid var(--line); padding: 56px 0 30px; font-size: .93rem; }
@@ -305,3 +305,15 @@ td:first-child { font-weight: 600; width: 32%; }
 .setup-card p { margin: 0; color: var(--muted); }
 .setup-card .button { margin: 12px 0 0; }
 .step .store-badge { display: inline-block; margin-top: 16px; }
+
+/* Pricing page: the relay's plans */
+.plans { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 18px; }
+.plan-card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 24px 22px; box-shadow: var(--shadow); }
+.plan-card.featured { border: 2px solid var(--blue); }
+.plan-card h2 { font-size: 1.2rem; margin: 0 0 .6em; }
+.plan-card p { margin: 0 0 .5em; color: var(--muted); }
+.plan-card .plan-price { color: var(--text); font-size: 1.9rem; font-weight: 750; line-height: 1.2; }
+.plan-card .plan-price span { font-size: .95rem; font-weight: 500; color: var(--muted); }
+.plan-card .plan-phones { color: var(--text); font-weight: 650; margin-top: .9em; }
+.plans-note { color: var(--muted); font-size: .95rem; max-width: 52em; margin: 26px 0 0; }
+.pay-status { font-size: 1.1rem; }

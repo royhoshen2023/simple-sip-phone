@@ -7,7 +7,8 @@ built so that **the developer never receives your calls, contacts or account det
 no account with us, and there are no analytics, no advertising and no tracking. The only service the
 developer runs is an optional push relay that passes incoming-call notifications from your PBX to Apple
 or Google. Who is calling is encrypted before it leaves your PBX, so the relay can't read it. PBXs that
-use the relay register with it, with their administrator's email address (see below).
+use the relay register with it, with their administrator's email address (see below). A PBX's owner
+can buy a larger relay plan; the payment goes to our reseller, Paddle, never through the app.
 
 This policy covers both apps. Where they differ, it says so.
 
@@ -80,8 +81,25 @@ keeps:
   phone's hash is deleted 90 days after its last notification, or at once when Apple or Google says the
   token no longer works (the app was removed, for example).
 
+**Paid relay plans.** A PBX's owner can buy a larger plan on the relay's plans page, which the module's
+page opens (the app never shows it). The purchase is made from Paddle (Paddle.com), our reseller and the
+merchant of record, under [Paddle's privacy notice](https://www.paddle.com/legal/privacy): Paddle
+collects the buyer's name, email address, country, billing address and tax ID if given, and the payment
+details. The developer never receives card details; Paddle's dashboard shows the developer its customers'
+names, email addresses, countries, invoices and payments, as it does to every seller. For an account
+with a plan, the relay keeps:
+
+- Paddle's IDs for the account's subscription, its customer and each checkout started on the plans page,
+  with the subscription's plan, billing cycle, number of phones, status (active, past due, cancelled)
+  and dates. A checkout's ID is deleted after 30 days.
+- The IDs and times of Paddle's notifications about the subscription, for 90 days, to apply each one once.
+- One-way hashes (SHA-256) of the links to the plans page, until they expire (after a day, or 14 days
+  for a link in an email).
+
 The administrator can delete the account at any time, with **Remove registration** on the module's page;
-everything above goes with it. An account that sends no notification for a year is deleted. Unused
+everything above goes with it. An account with a subscription that's still running can't be removed
+until the subscription is cancelled. Paddle keeps its own records of purchases, as the law requires.
+An account that sends no notification for a year is deleted, unless it has a subscription. Unused
 confirmation links are deleted after 30 days.
 
 **To Apple** (iPhone app):
@@ -142,7 +160,8 @@ never asks for or uses the camera, on either phone.
 ## This website
 
 The Simple Sip Phone website uses no cookies, analytics or tracking, and loads nothing from
-other sites. If a setup link opens its setup page (because the app isn't installed yet), the
+other sites, except its checkout page (`pay/`), which a PBX's owner reaches from the relay's plans page:
+it loads Paddle's checkout from Paddle, under Paddle's privacy notice. If a setup link opens its setup page (because the app isn't installed yet), the
 account details in the link, everything after the `#`, stay in your browser: browsers never
 send that part of a link to the website, and the page never shows the password. It is hosted on GitHub Pages: GitHub, as the host, may log visitors' IP addresses
 for security, under the [GitHub Privacy Statement](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement).

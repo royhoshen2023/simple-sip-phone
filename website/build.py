@@ -18,10 +18,13 @@ Privacy from PRIVACY.md, and What's new from the What's New texts in design/app-
 and mikopbx-module/CHANGELOG.md.
 
 Every page gets the shared header and footer below. Links inside pages use {{root}}, so the site
-works at any address. No outside fonts, scripts or trackers: everything is served from the site.
+works at any address. No outside fonts, scripts or trackers: everything is served from the site,
+except on pay/, the checkout page for push relay plans, which loads Paddle.js from Paddle (check.py
+allows it there only).
 """
 import argparse
 import html
+import json
 import posixpath
 import re
 import shutil
@@ -41,7 +44,14 @@ SITE = {
     "repo": "https://github.com/royhoshen2023/simple-sip-phone",
     "module_url": "https://github.com/royhoshen2023/simple-sip-phone/releases/latest",
     "issues_url": "https://github.com/royhoshen2023/simple-sip-phone/issues",
+    # Where PBX owners write about plans and billing (pricing and terms pages). Empty: the support page.
+    "billing_email": "",
+    # Paddle's client-side token for pay/ (Paddle -> Developer tools -> Authentication): test_… for the
+    # sandbox, live_… for live. Empty: pay/ says payments aren't open yet and loads nothing.
+    "paddle_client_token": "",
 }
+
+PADDLE_JS = "https://cdn.paddle.com/paddle/v2/paddle.js"
 
 MENU = [
     ("Features", "#features"),
@@ -89,11 +99,13 @@ def footer(root: str) -> str:
       <h2>For admins</h2>
       <a href="{root}mikopbx/">MikoPBX module</a>
       <a href="{SITE["module_url"]}">Download the module</a>
+      <a href="{root}pricing/">Push relay plans</a>
     </div>
     <div>
       <h2>Help</h2>
       <a href="{root}support/">Support</a>
       <a href="{root}privacy/">Privacy</a>
+      <a href="{root}terms/">Terms</a>
       <a href="{root}open-source/">Open source</a>
       <a href="{SITE["repo"]}">GitHub</a>
     </div>
@@ -192,6 +204,8 @@ def fill(text: str, root: str) -> str:
         "repo": SITE["repo"],
         "module_url": SITE["module_url"],
         "issues_url": SITE["issues_url"],
+        "billing_contact": (f'email <a href="mailto:{SITE["billing_email"]}">{SITE["billing_email"]}</a>' if SITE["billing_email"] else
+                            f'write to us through the <a href="{root}support/#contact">support page</a>'),
     }
 
     def replace(match):
@@ -298,6 +312,53 @@ def whats_new_page() -> tuple[str, str]:
     return body, ""
 
 
+def pay_page() -> tuple[str, str]:
+    """The default payment link set in Paddle: the relay's plans page sends the browser here with
+    ?_ptxn=txn_…, and Paddle.js opens the checkout for that transaction by itself."""
+    token = SITE["paddle_client_token"]
+    head = page_head("Checkout", "Checkout", "Payment for a Simple Sip Phone push relay plan, through our reseller Paddle.com.")
+    if not token:
+        return head + """
+<section class="section"><div class="wrap prose">
+  <p class="pay-status">Payments aren't open yet. Nothing is charged: the relay's free plan keeps working.</p>
+</div></section>""", ""
+    environment = "" if token.startswith("live_") else 'Paddle.Environment.set("sandbox");\n  '
+    script = f"""<script src="{PADDLE_JS}"></script>
+<script>
+(function () {{
+  var status = document.getElementById("pay-status"), done = false;
+  function say(text) {{ status.textContent = text; }}
+  if (!/[?&]_ptxn=txn_/.test(location.search)) {{
+    say("This page opens a checkout that the relay's plans page started. Open the plans page from the module's page in MikoPBX: Push relay account, then Plans and billing.");
+    return;
+  }}
+  if (!window.Paddle) {{
+    say("Paddle's checkout didn't load. Check the connection, or allow cdn.paddle.com in a content blocker, then reload this page.");
+    return;
+  }}
+  {environment}Paddle.Initialize({{
+    token: {json.dumps(token)},
+    eventCallback: function (event) {{
+      if (event.name === "checkout.completed") {{
+        done = true;
+        say("Thank you: the payment went through. The PBX's plan changes within a minute; reload the module's page to see it. Paddle emails the receipt.");
+      }} else if (event.name === "checkout.closed" && !done) {{
+        say("The checkout is closed and nothing was charged. To start again, open Plans and billing on the module's page.");
+      }}
+    }}
+  }});
+  say("Opening Paddle's checkout…");
+}})();
+</script>"""
+    return head + f"""
+<section class="section"><div class="wrap prose">
+  <p class="pay-status" id="pay-status">The checkout needs JavaScript: turn it on for this page, then reload it.</p>
+  <p>Our order process is conducted by our online reseller Paddle.com. Paddle.com is the Merchant of Record for all our
+    orders. <a href="{{{{root}}}}pricing/">Plans and prices</a> · <a href="{{{{root}}}}terms/">Terms</a></p>
+</div></section>
+{script}""", ""
+
+
 def not_found_page() -> tuple[str, str]:
     head = page_head("Error 404", "Page not found", "The page you're looking for isn't here. It may have moved.",
                      '\n    <div class="jump"><a href="{{root}}">Home</a><a href="{{root}}support/">Help &amp; support</a></div>')
@@ -317,6 +378,11 @@ PAGES = [
     {"key": "privacy", "address": "privacy/", "source": privacy_page,
      "title": "Privacy Policy", "description": "What Simple Sip Phone stores, what it sends and to whom: only to your own PBX, Apple, and an optional encrypted push relay."},
     {"key": "open-source", "address": "open-source/", "source": "open-source.html"},
+    {"key": "pricing", "address": "pricing/", "source": "pricing.html"},
+    {"key": "terms", "address": "terms/", "source": "terms.html"},
+    # Paddle's default payment link: the checkout for a plan bought on the relay's plans page.
+    {"key": "pay", "address": "pay/", "source": pay_page, "noindex": True,
+     "title": "Checkout", "description": "Payment for a Simple Sip Phone push relay plan, through Paddle."},
     # Where a setup link from the module lands when it doesn't open the app. Not in the menu or the sitemap.
     {"key": "setup", "address": "setup/", "source": "setup.html", "noindex": True},
     {"key": "404", "address": "404.html", "source": not_found_page, "noindex": True,

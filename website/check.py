@@ -2,7 +2,8 @@
 """Checks the built site in website/_site/ and fails if something is wrong:
 
 - every link and image inside the site points to a file that exists, and every #anchor to an id on that page;
-- nothing is loaded from other sites (images, scripts, styles), so visitors' browsers contact only this site;
+- nothing is loaded from other sites (images, scripts, styles), so visitors' browsers contact only this site,
+  except Paddle.js on pay/, the checkout for push relay plans;
 - .well-known/apple-app-site-association is valid JSON that names an app for the setup/ page, which exists.
 
     python3 website/build.py && python3 website/check.py
@@ -19,6 +20,9 @@ from pathlib import Path
 from urllib.parse import unquote
 
 SITE = Path(__file__).resolve().parent / "_site"
+
+# The only things a page may load from another site: the page, and what it loads.
+ALLOWED_OUTSIDE = {"pay/index.html": {"https://cdn.paddle.com/paddle/v2/paddle.js"}}
 
 
 def main() -> int:
@@ -45,7 +49,7 @@ def main() -> int:
                 # A plain link is fine; anything the browser fetches by itself is not.
                 loads = tag in ("img", "script", "source", "iframe", "video", "audio") or (
                     tag == "link" and not re.search(r'rel="canonical"', attrs))
-                if loads:
+                if loads and url not in ALLOWED_OUTSIDE.get(name.as_posix(), set()):
                     problems.append(f"{name}: loads {url} from another site")
                 elif tag == "a":
                     outside.add(url)

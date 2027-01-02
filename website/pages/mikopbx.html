@@ -26,7 +26,8 @@
       <article class="feature">
         <div class="feature-icon"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4.5" y="10.5" width="15" height="10.5" rx="2.5"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/></svg></div>
         <h3>No Apple account needed</h3>
-        <p>Pushes go through the Simple Sip Phone relay, free for up to 5 phones per PBX. The caller's name and number are
+        <p>Pushes go through the Simple Sip Phone relay, free for up to 5 phones per PBX, with <a href="{{root}}pricing/">plans</a>
+          for larger PBXs. The caller's name and number are
           encrypted with the extension's SIP password first, so the relay can't read them. Built the app yourself? Use your
           own Apple key instead.</p>
       </article>
@@ -136,7 +137,8 @@
           <tr><td>Relay address</td><td>Leave it empty for the default relay.</td></tr>
           <tr><td>Push relay account</td><td>From module 1.14: registers the PBX with the relay, with an email address. It shows
             the plan and how many phones the relay woke for the PBX in the last 30 days (5 on the free plan), with buttons
-            to resend the confirmation link, change the email, replace the key or remove the registration.</td></tr>
+            to resend the confirmation link, change the email, replace the key or remove the registration. From module 1.15,
+            <strong>Plans and billing</strong> opens the relay's page for buying or changing a <a href="{{root}}pricing/">plan</a>.</td></tr>
           <tr><td>Seconds to wait</td><td>How long a call waits for the woken iPhone to register before MikoPBX dials it: 3 to
             30 seconds, 20 by default.</td></tr>
           <tr><td>Let app users play recordings of their own calls</td><td>Off by default. Fills the app's Recordings tab with
@@ -179,7 +181,7 @@ php -f $d/diagnose.php 201 reload   # regenerate pjsip.conf and the dialplan</co
           <tr><td><code>EmailNotConfirmed</code></td><td>Confirm the relay account with the link it emailed, or resend it from
             the module's page.</td></tr>
           <tr><td><code>PlanLimit</code></td><td>The PBX has more phones than its relay plan: the ones beyond it ring only while
-            the app is open.</td></tr>
+            the app is open. Choose a larger plan under <strong>Plans and billing</strong>.</td></tr>
           <tr><td><code>has no SIP password to encrypt the push with</code></td><td>Give the extension a SIP password.</td></tr>
           <tr><td><code>BadDeviceToken</code></td><td>With your own key: the app's build type and the Apple push environment don't
             match. Xcode builds use the sandbox; TestFlight and App Store builds use production.</td></tr>

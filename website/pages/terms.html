@@ -1,0 +1,83 @@
+<!-- title: Terms of service | description: The terms for the Simple Sip Phone push relay and its paid plans: what the relay does, billing, cancelling, refunds and liability. -->
+<!-- DRAFT: review these terms (refund window, liability, governing law) before the first paid plan is sold. -->
+<section class="page-head">
+  <div class="wrap">
+    <p class="kicker">Terms</p>
+    <h1>Terms of service</h1>
+    <p class="lead">For the Simple Sip Phone push relay and its paid plans. Effective 2 January 2027.</p>
+  </div>
+</section>
+
+<section class="section">
+  <div class="wrap prose policy">
+    <h2 id="what">What these terms cover</h2>
+    <p>The Simple Sip Phone app and its MikoPBX module are free software under the GNU GPL v3; these terms don't change
+      that licence. They cover the push relay that the developer runs at <code>push.hkb57.link</code> (the <strong>relay</strong>),
+      and the paid plans for it. A relay account belongs to a PBX, and whoever registers the PBX (the <strong>customer</strong>)
+      accepts these terms for it. Plans are sold to businesses and other organisations, for the PBXs they run.</p>
+
+    <h2 id="service">The relay</h2>
+    <ul>
+      <li>The relay passes call notifications from the PBX to Apple or Google, which deliver them to the phones signed in to
+        the PBX's extensions. Who is calling is encrypted on the PBX, and the relay can't read it.</li>
+      <li>A plan covers a number of phones: the phones the relay sent a push to for the account in the last 30 days. When an
+        account has more, all its phones keep ringing for 14 days; after that, the phones beyond the plan ring only while the
+        app is open.</li>
+      <li>The relay is run with care but without a guarantee that it is always available or that every notification arrives:
+        it depends on the internet, on Cloudflare, and on Apple's and Google's push services. Calls still reach the app while
+        it's open. Maintenance is kept short and, when it can be planned, customers with a paid plan are told by email
+        beforehand.</li>
+      <li>The relay limits how many notifications one phone, PBX or account can send, to keep it working for everyone.</li>
+    </ul>
+
+    <h2 id="billing">Plans and billing</h2>
+    <ul>
+      <li>Plans are sold by Paddle.com, our reseller and the Merchant of Record for all orders. Paddle's
+        <a href="https://www.paddle.com/legal/checkout-buyer-terms">buyer terms</a> apply to the purchase itself: the
+        payment, the invoice and taxes.</li>
+      <li>A plan is billed monthly or yearly, in advance, and renews by itself until it's cancelled. Prices are on the
+        <a href="{{root}}pricing/">pricing page</a> and on the relay's plans page, before VAT or sales tax.</li>
+      <li>Changing the plan, the billing cycle or the number of phones takes effect at once; the difference for the rest of
+        the period is charged or credited straight away.</li>
+      <li>The customer can cancel at any time, on the plans page. The plan stays until the end of the period paid for; then
+        the account is on the free plan. A payment that fails keeps the plan for a while, with notices, and Paddle tries
+        again; if it keeps failing, the subscription ends.</li>
+      <li>Prices may change. A new price applies from the first renewal at least 30 days after the customer is told by email.</li>
+    </ul>
+
+    <h2 id="refunds">Refunds</h2>
+    <p>Within 14 days of the first payment for a plan, the customer can ask for a full refund of that payment, through the
+      contact below or the link in Paddle's receipt email. Later payments, including renewals, aren't refunded for the part
+      of a period already begun, unless the law or Paddle's <a href="https://www.paddle.com/legal/refund-policy">refund
+      policy</a> requires it, or the relay was unavailable for a large part of that period.</p>
+
+    <h2 id="use">Use of the relay</h2>
+    <ul>
+      <li>An account is for PBXs the customer runs, for their own users or their customers'. Sharing one account's key between
+        unrelated organisations, or reselling the relay under another name without asking, isn't allowed.</li>
+      <li>The customer keeps the account's email address working, and keeps its key secret.</li>
+      <li>The developer may suspend an account that abuses the relay (for example floods of notifications, or attempts to
+        get around its limits), or whose payment was reversed. A suspended account's phones ring only while the app is open.</li>
+    </ul>
+
+    <h2 id="data">Data</h2>
+    <p>What the relay stores, and for how long, is in the <a href="{{root}}privacy/">privacy policy</a>.</p>
+
+    <h2 id="liability">Liability</h2>
+    <p>The relay is provided as it is. As far as the law allows, the developer isn't liable for missed or late calls or for
+      indirect losses, and the developer's total liability is limited to what the customer paid for the relay in the 12
+      months before the claim. Nothing here limits liability that the law doesn't allow to be limited.</p>
+
+    <h2 id="changes">Changes, and ending the service</h2>
+    <p>These terms may change: the new version is published here with a new date, and customers with a paid plan are told by
+      email 30 days before a change that affects them takes effect. If the developer stops running the relay, customers with a
+      paid plan are told at least 90 days before, and the unused part of a paid period is refunded.</p>
+
+    <h2 id="law">Law</h2>
+    <p>These terms are governed by the laws of the State of Israel, and the courts of Tel Aviv have jurisdiction, unless the
+      law of the customer's country says otherwise.</p>
+
+    <h2 id="contact">Contact</h2>
+    <p>Questions about a plan or these terms: {{billing_contact}}. About a payment: the link in Paddle's receipt email.</p>
+  </div>
+</section>

@@ -1,6 +1,6 @@
 # Simple Sip Phone website
 
-A static site with no outside fonts, scripts or trackers. `build.py` wraps each page in `pages/` in the shared
+A static site with no outside fonts, scripts or trackers (except Paddle.js on the checkout page, `pay/`). `build.py` wraps each page in `pages/` in the shared
 header and footer and writes the site to `website/_site/` (not committed).
 
 ```bash
@@ -18,7 +18,13 @@ the site on GitHub Pages: see [DEPLOY.md](../DEPLOY.md#the-website).
 
 - **Pages:** `pages/*.html`. Each starts with `<!-- title: ... | description: ... -->`. Write links as
   `{{root}}get-started/` so they work at any address. Other placeholders: `{{app_store}}`, `{{module_url}}`,
-  `{{repo}}` and `{{issues_url}}`, set in `SITE` at the top of `build.py`.
+  `{{repo}}`, `{{issues_url}}` and `{{billing_contact}}` (from `billing_email`), set in `SITE` at the top of `build.py`.
+- **Push relay plans:** `pricing/` and `terms/` (`pages/pricing.html`, `pages/terms.html`) are for PBX owners;
+  the apps never link to them. Their prices must match the prices in Paddle. `pay/` is Paddle's default
+  payment link: the relay's plans page sends the browser there with `?_ptxn=txn_…`, and Paddle.js opens the
+  checkout. It's made by `pay_page()` in `build.py` and loads Paddle.js only once `paddle_client_token` is
+  set in `SITE` (`test_…` for the sandbox, `live_…` for live). `check.py` allows that one script on that one
+  page.
 - **Setup links:** `setup/` (`pages/setup.html` and `assets/setup.js`) is where a setup link from the
   MikoPBX module lands when it can't open the app. It shows the account from the link's `#` part, never
   the password, and isn't in the menu or the sitemap. `well-known/apple-app-site-association` is served at
