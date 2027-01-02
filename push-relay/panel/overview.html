@@ -1,0 +1,58 @@
+{{define "content"}}{{with .Data}}
+<h1>Overview</h1>
+<div class="cards">
+  <section class="card">
+    <h2>Accounts</h2>
+    <p class="big">{{.Accounts}}</p>
+    <ul class="plain">
+      {{range .ByPlan}}<li><a href="/accounts?plan={{.Name}}">{{.Name}}</a>: {{.Accounts}}{{if .Limit}} <span class="muted">({{.Limit}} phones)</span>{{else}} <span class="muted">(any number of phones)</span>{{end}}</li>{{end}}
+    </ul>
+  </section>
+  <section class="card">
+    <h2>Phones</h2>
+    <p class="big">{{.Phones}}</p>
+    <ul class="plain">
+      <li>iPhone: {{.IPhones}}</li>
+      <li>Android: {{.Androids}}</li>
+    </ul>
+    <p class="muted">Woken by the relay in the last 30 days.</p>
+  </section>
+  <section class="card">
+    <h2>Pushes</h2>
+    <p class="big">{{.Today.Total}} <span class="unit">today</span></p>
+    <ul class="plain">
+      <li>7 days: {{.Week.Total}}</li>
+      <li>30 days: {{.Month.Total}} <span class="muted">({{.Month.Refused}} refused by the relay, {{.Month.Failed}} by Apple or Google)</span></li>
+    </ul>
+  </section>
+  <section class="card">
+    <h2>Without a key</h2>
+    <p class="big">{{.KeylessWeek}} <span class="unit">in 7 days</span></p>
+    <p>{{if .Cutoff}}Refused from <strong>{{.Cutoff}}</strong>{{else}}Accepted, with no end date{{end}} <span class="muted">({{.CutoffSource}})</span>.</p>
+    <p><a href="/settings">Settings</a></p>
+  </section>
+</div>
+
+<section>
+  <h2>Pushes, last 30 days</h2>
+  {{template "chart" .Chart}}
+</section>
+
+<section>
+  <h2>Needs a look</h2>
+  <ul class="plain states">
+    <li><a href="/accounts?state=unconfirmed">Not confirmed</a>: {{.Unconfirmed}}</li>
+    <li><a href="/accounts?state=over">Over their plan</a>: {{.Over}}</li>
+    <li><a href="/accounts?state=ending">Plan ends within 14 days</a>: {{.Ending}}</li>
+    <li><a href="/accounts?state=suspended">Suspended</a>: {{.Suspended}}</li>
+  </ul>
+  {{if .Attention}}
+  <div class="table-wrap"><table class="list">
+    <thead><tr><th>#</th><th>PBX</th><th>Email</th><th>Plan</th><th>Phones</th><th>State</th></tr></thead>
+    <tbody>{{range .Attention}}<tr>
+      <td data-label="#"><a href="/accounts/{{.A.ID}}">{{.A.ID}}</a></td><td data-label="PBX"><a href="/accounts/{{.A.ID}}">{{if .A.Label}}{{.A.Label}}{{else}}<span class="muted">no name</span>{{end}}</a></td><td data-label="Email">{{.A.Email}}</td><td data-label="Plan">{{.A.Plan}}</td><td data-label="Phones">{{.Phones}}</td><td data-label="State">{{template "tags" .Tags}}</td>
+    </tr>{{end}}</tbody>
+  </table></div>
+  {{else}}<p class="muted">Nothing needs a look.</p>{{end}}
+</section>
+{{end}}{{end}}

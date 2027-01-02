@@ -1,0 +1,49 @@
+{{define "content"}}{{with .Data}}
+<h1>Settings</h1>
+<p class="muted">Saved here, a setting is used at once, with no rebuild, instead of the value in the relay's .env file.</p>
+
+<section>
+  <h2>PBXs without a key</h2>
+  <p>PBXs that haven't registered, on module 1.13 or older, send pushes without a key.
+    {{if .Cutoff}}They're refused from <strong>{{.Cutoff}}</strong>.{{else}}They're accepted, with no end date.{{end}}
+    <span class="muted">({{.CutoffSource}})</span></p>
+  <p>Pushes without a key in the last 7 days: <strong>{{.KeylessWeek}}</strong>.
+    Before the date, each answer tells the PBX's module when they stop; announce the date too.</p>
+  <form class="row" method="post" action="/settings">{{template "csrf" $.CSRF}}
+    <input type="hidden" name="action" value="cutoff">
+    <label>Refuse from <input type="date" name="value" value="{{.Cutoff}}"></label>
+    <button type="submit">Save date</button>
+    <button type="submit" name="value" value="" class="quiet">No end date</button>
+  </form>
+  {{if .CutoffSaved}}<form class="row" method="post" action="/settings">{{template "csrf" $.CSRF}}
+    <input type="hidden" name="action" value="cutoff-env">
+    <button type="submit" class="quiet">Use the .env value again{{if .EnvCutoff}} ({{.EnvCutoff}}){{else}} (no end date){{end}}</button>
+  </form>{{end}}
+</section>
+
+<section>
+  <h2>Plans</h2>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Plan</th><th>Phones</th><th>Accounts given it</th><th></th></tr></thead>
+    <tbody>{{range $i, $p := .Plans}}<tr><td>{{$p.Name}}</td><td>{{if $p.Phones}}{{$p.Phones}}{{else}}any number{{end}}</td><td>{{$p.Accounts}}</td><td>{{if eq $i 0}}<span class="tag ok">registrations get it</span>{{end}}</td></tr>{{end}}</tbody>
+  </table></div>
+  <p class="muted">({{.PlansSource}})</p>
+  <form class="row" method="post" action="/settings">{{template "csrf" $.CSRF}}
+    <input type="hidden" name="action" value="plans">
+    <label class="grow">Plans <input type="text" name="value" value="{{.Spec}}" required></label>
+    <button type="submit">Save plans</button>
+  </form>
+  <p class="hint">name:phones, separated by commas, e.g. <code>free:5,office:20,unlimited:0</code>. 0 phones: any number.
+    The first plan is the one new registrations get, and the one a PBX has after its access date. A plan that accounts are on can't be removed.</p>
+  {{if .PlansSaved}}<form class="row" method="post" action="/settings">{{template "csrf" $.CSRF}}
+    <input type="hidden" name="action" value="plans-env">
+    <button type="submit" class="quiet">Use the .env value again ({{.EnvSpec}})</button>
+  </form>{{end}}
+</section>
+
+<section>
+  <h2>Backup</h2>
+  <p>A consistent copy of the relay's database: accounts, key and phone hashes, settings and push counts.</p>
+  <form method="post" action="/backup">{{template "csrf" $.CSRF}}<button type="submit">Download a backup</button></form>
+</section>
+{{end}}{{end}}

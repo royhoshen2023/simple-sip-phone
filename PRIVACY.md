@@ -71,9 +71,13 @@ push module's page. The account belongs to the PBX, not to the app's users. For 
 keeps:
 
 - The email address the administrator entered, and the PBX's name from its settings. The address is used
-  only to confirm it, with an emailed link, and to say when the PBX has more phones than its plan. It
-  isn't shared, and nothing else is sent to it. The emails go through an email delivery service.
-- The account's plan, its key as a one-way hash (SHA-256), and when it last sent a notification.
+  only to confirm it, with an emailed link, to say when the PBX has more phones than its plan, and to say
+  when the PBX's plan is about to end. It isn't shared, and nothing else is sent to it. The emails go
+  through an email delivery service.
+- The account's plan, the date its plan ends if it has one, its key as a one-way hash (SHA-256), and when
+  it last sent a notification. The relay's operator may add a note to the account, such as how it was paid.
+- How many notifications the PBX sent each day, and how many of them were delivered or refused, kept for
+  90 days. These are numbers only: no phone, push token or time of a call is in them.
 - For each phone the PBX sends notifications to, a one-way hash (SHA-256) of the phone's push token, with
   the dates of its first and last notification, to count the PBX's phones toward its plan. The relay
   can't turn the hash back into the token, and it knows nothing else about the phone or its user. A
@@ -81,8 +85,10 @@ keeps:
   token no longer works (the app was removed, for example).
 
 The administrator can delete the account at any time, with **Remove registration** on the module's page;
-everything above goes with it. An account that sends no notification for a year is deleted. Unused
-confirmation links are deleted after 30 days.
+everything above goes with it. An account that sends no notification for a year is deleted, unless its plan
+runs past that. Unused confirmation links are deleted after 30 days. The relay's operator manages the
+accounts in an admin panel that only the operator can sign in to. Notifications from PBXs that
+haven't registered are counted too, per day, with no account and nothing about the PBX.
 
 **To Apple** (iPhone app):
 

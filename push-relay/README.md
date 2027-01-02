@@ -149,10 +149,19 @@ set `KEYLESS_UNTIL`: pushes without a key are accepted as before.
    last) get `402 PlanLimit`. The plan's first phones never stop ringing for this.
 4. **Pushes without a key** (modules before 1.14, or PBXs not registered) are accepted. Once
    `KEYLESS_UNTIL` is set, each answer carries a `Relay-Notice` header with the date, which module
-   1.14 shows; from that day they're refused with `401 KeyRequired`.
+   1.14 shows; from that day they're refused with `401 KeyRequired`. The relay can't tell these PBXs
+   apart, so this date is one for all of them.
+5. **Access dates.** An account can have an access date: the last day on its own plan (`until`, or the
+   admin panel). From the next day it has the first plan in `PLANS` (the one registrations get), with the
+   usual 14 days of grace for phones beyond it; its own plan stays stored, so renewing only means moving
+   the date. 14 days before, the module's page and the PBX's log say so, and the relay emails the
+   confirmed address once (a new date gets a new reminder). On the first plan, a date changes nothing.
 
-Notices for the module (unconfirmed, over the plan, suspended, the keyless date) come in the
+Notices for the module (unconfirmed, over the plan, suspended, plan ending, the keyless date) come in the
 `Relay-Notice` header of each push's answer, and in `GET /v1/account`.
+
+The relay counts each day's pushes per account (and those without a key), as delivered, refused by the
+relay, or refused by Apple or Google, for the admin panel. It keeps 90 days.
 
 ### Admin commands
 
@@ -169,15 +178,16 @@ wrong name, docker answers `No such container` and the command changes nothing.
 
 | Command | |
 | --- | --- |
-| `list` | Every account: email, PBX, plan, phones, confirmed, last push, state |
+| `list` | Every account: email, PBX, plan, access date, phones, confirmed, last push, state |
 | `show <id>` | One account, with its phones (as token hashes) in the order the plan counts them |
 | `plan <id> <plan>` | Change its plan, e.g. `plan 7 unlimited` |
+| `until <id> <YYYY-MM-DD\|none>` | Its access date: the last day on its plan, e.g. `until 7 2027-12-31`; `none` for no end |
 | `confirm <id>` | Confirm its email by hand |
 | `suspend <id>`, `resume <id>` | Refuse its pushes (`403 Suspended`), or allow them again |
 | `note <id> <text>` | A note of your own, shown by `show` |
 | `newkey <id>` | Replace its key and print the new one (the old one stops working) |
 | `create <email> [plan] [label]` | Make an account by hand, confirmed, and print its key, e.g. for a PBX you manage |
-| `delete <id>` | Delete it, with its key and phones |
+| `delete <id>` | Delete it, with its key, phones and push counts |
 | `backup` | Write a consistent copy of the database to standard output |
 
 On a Synology, Docker needs root. Without it, the command fails with `permission denied while trying
@@ -202,18 +212,19 @@ user `root` (make the `backup` folder first):
 /usr/local/bin/docker exec sippush-relay-1 /relay admin backup > /volume1/docker/SipPush/backup/relay-$(date +%F).db
 ```
 
-and include that folder in Hyper Backup. To restore, stop the project, copy a backup over
+and include that folder in Hyper Backup. The admin panel's **Settings → Download a backup** gives the
+same copy. To restore, stop the project, copy a backup over
 `relay.db` in the volume (`docker volume inspect sippush_relay-data` shows where it is: the project's name, then
 `_relay-data`), delete
 `relay.db-wal` and `relay.db-shm` next to it, and start the project again.
 
-The relay deletes on its own: phones not seen for 90 days, confirmation links after 30 days, and
-accounts with no push for a year.
+The relay deletes on its own: phones not seen for 90 days, push counts after 90 days, confirmation links
+after 30 days, and accounts with no push for a year (unless their access date is still to come).
 
 ### Email
 
-The relay sends two emails: the confirmation link, and the warning that a PBX has more phones than
-its plan. Use any SMTP service that sends for your domain (your email provider, or a transactional
+The relay sends three emails: the confirmation link, the warning that a PBX has more phones than
+its plan, and the reminder 14 days before an account's access date ends. Use any SMTP service that sends for your domain (your email provider, or a transactional
 one). It needs TLS: port 587 with STARTTLS, or 465; the relay never sends in plain text. Add the
 service's SPF and DKIM records to the sender's domain, or the emails land in spam.
 
@@ -222,6 +233,50 @@ scanners open the links in emails by themselves.
 
 Without `SMTP_HOST`, accounts stay unconfirmed until you run `relay admin confirm <id>`, and the
 module's page says so.
+
+## Admin panel
+
+Web pages for what the admin commands do, readable on a phone:
+
+- **Overview:** accounts by plan, phones (iPhone and Android), pushes today, in 7 and 30 days with a
+  daily chart, pushes without a key, and the accounts that need a look (not confirmed, over their plan,
+  plan ending, suspended).
+- **Accounts:** search by number, email or PBX, filter by plan or state. An account's page has its
+  phones, its pushes for 30 days, and its actions: plan, access date, note, confirm, suspend or resume,
+  a new key (shown once), delete (type its number).
+- **Add account:** for a PBX you manage: confirmed at once, its key shown once.
+- **Settings:** the keyless date and the plans, used at once, without a rebuild, instead of
+  `KEYLESS_UNTIL` and `PLANS` (**Use the .env value again** goes back to them). A plan that accounts are
+  on can't be removed. And **Download a backup**.
+
+The panel runs in the relay on a second port, `ADMIN_LISTEN` (off while it's empty), which only
+cloudflared reaches: don't publish it. You open it at its own hostname, say `admin.example.com`, behind
+**Cloudflare Access**, which signs you in with a code emailed to you (free for up to 50 users). The relay
+checks Access's signed token on every request too (its signature with your team's keys, the
+application's AUD tag, the time, and that the address is in `ADMIN_EMAILS`), so a mistake in
+Cloudflare's settings can't open the panel. Forms only work from the panel's own pages, changes are
+logged (`panel: account=7 until=2027-06-30`, without email addresses), and the pages have no JavaScript.
+
+Set it up in this order, so the hostname is never open without sign-in:
+
+1. **Cloudflare Access.** In the Cloudflare dashboard, open **Zero Trust** (the first time, choose a
+   team name and the Free plan). **Access controls → Applications → Add an application → Self-hosted**
+   (or *Self-hosted and private*). Name it, **Add public hostname** `admin` on your domain, and add a
+   policy: action **Allow**, include **Emails** = your address. Sign-in by **One-time PIN** is on by
+   default. Save.
+2. **Its AUD tag and your team domain.** Open the application → **Edit** → **Additional settings**, and
+   copy the **Application Audience (AUD) Tag**. Your team domain (`yourteam.cloudflareaccess.com`) is in
+   **Zero Trust → Settings**.
+3. **The tunnel's route.** **Networking → Tunnels** → your tunnel → **Routes → Add route → Published
+   application** (older dashboards: **Public hostnames → Add**): `admin` on your domain, service
+   **HTTP**, URL `relay:8091`.
+4. **The relay.** Add to `.env` (or the compose file's values): `ADMIN_LISTEN=:8091`, `ACCESS_TEAM`
+   (the team domain), `ACCESS_AUD` (the tag) and `ADMIN_EMAILS` (your address), and build the project
+   again. The log says `admin panel on :8091, through Cloudflare Access (yourteam.cloudflareaccess.com) for 1 address`.
+5. Open `https://admin.<your domain>`: Cloudflare asks for your address and emails a code, then the
+   panel shows. Opened any other way, it answers `403`.
+
+With `ADMIN_LISTEN` set and one of the other three missing, the relay doesn't start and says which.
 
 ## Optional: a second limit at Cloudflare
 
@@ -283,7 +338,7 @@ Accounts:
 | --- | --- |
 | `GET /v1/info` | `{"accounts":true,"keylessUntil":"2027-06-30","signupPlan":{"name":"free","phoneLimit":5}}`: what a PBX without a key is told (`keylessUntil` only once it's set) |
 | `POST /v1/accounts` `{"email","label"}` | Registers a PBX (`label`: its name, optional). `201 {"account","key","plan","phoneLimit","emailSending","confirmBy"}` |
-| `GET /v1/account` | With the key: `{"account","email","label","plan","phones","phoneLimit","confirmed","suspended","notices":[…]}`, plus `confirmBy` or `graceUntil` when they apply |
+| `GET /v1/account` | With the key: `{"account","email","label","plan","phones","phoneLimit","confirmed","suspended","notices":[…]}`, plus `confirmBy` or `graceUntil` when they apply, and `accessUntil` and `planAfter` when it has an access date (`plan` is the plan in effect) |
 | `POST /v1/account/email` `{"email"}` | Emails a link that confirms this address, the current one (Resend) or a new one; the account's email changes once it's confirmed |
 | `POST /v1/account/key` | A new key `{"key"}`; the old one stops working |
 | `DELETE /v1/account` | Deletes the account |
@@ -307,8 +362,8 @@ one address. A bad key counts against the limit of the address it came from.
 | `TOKEN_BURST`, `TOKEN_PER_MINUTE` | 10, 20 | Pushes per device token (0 a minute turns it off) |
 | `CLIENT_BURST`, `CLIENT_PER_MINUTE` | 100, 300 | Pushes per PBX address, for pushes without a key |
 | `ACCOUNT_BURST`, `ACCOUNT_PER_MINUTE` | 100, 300 | Pushes per account |
-| `PLANS` | `free:5,unlimited:0` | `name:phones`, comma-separated; 0 phones: no limit. The first is the plan new accounts get. A plan removed from the list serves any number of phones, so an account on it keeps working |
-| `KEYLESS_UNTIL` | (none) | A date (`2027-06-30`, UTC): from that day, pushes without a key are refused |
+| `PLANS` | `free:5,unlimited:0` | `name:phones`, comma-separated; 0 phones: no limit. The first is the plan new accounts get, and the one an account has after its access date. A plan removed from the list serves any number of phones, so an account on it keeps working. Plans saved in the admin panel are used instead |
+| `KEYLESS_UNTIL` | (none) | A date (`2027-06-30`, UTC): from that day, pushes without a key are refused. A date saved in the admin panel is used instead |
 | `DATA_DIR` | `/data` | Where `relay.db` is kept; compose mounts the `relay-data` volume there |
 | `ACCOUNTS` | `on` | `off` runs without a database: keys are ignored and every push is treated as keyless |
 | `PUBLIC_URL` | (none; needed with `SMTP_HOST`) | The relay's `https://` address, for the links in emails |
@@ -317,6 +372,10 @@ one address. A bad key counts against the limit of the address it came from.
 | `MAIL_FROM` | (needed with `SMTP_HOST`) | The sender, e.g. `SipPhone push relay <relay@example.com>` |
 | `CLIENT_IP_HEADER` | (none; compose sets `CF-Connecting-IP`) | Header with the PBX's address |
 | `LISTEN` | `:8080` | |
+| `ADMIN_LISTEN` | (none: no panel) | The admin panel's address, e.g. `:8091`; another port than `LISTEN` |
+| `ACCESS_TEAM` | (needed with `ADMIN_LISTEN`) | The Cloudflare Zero Trust team domain, e.g. `yourteam.cloudflareaccess.com` (or just `yourteam`) |
+| `ACCESS_AUD` | (needed with `ADMIN_LISTEN`) | The Access application's Application Audience (AUD) Tag |
+| `ADMIN_EMAILS` | (needed with `ADMIN_LISTEN`) | The addresses that may use the panel, comma-separated |
 
 ## Develop
 
@@ -327,4 +386,6 @@ go test ./...
 The tests run a fake APNs, a fake Google (OAuth and FCM) and a fake mail server, and check the
 headers, the signatures of the provider token and the OAuth request, validation, Apple's and Google's
 answers, the limits, and the accounts: registration, confirmation, keys, plans and their grace,
-the keyless date, the admin commands and STARTTLS. `docker build` runs them too.
+the keyless date, access dates, push counts, saved settings, the database migration, the admin
+commands, STARTTLS, and the admin panel behind a fake Cloudflare Access (its token checks, the forms'
+origin and token, every action, escaping and the backup). `docker build` runs them too.

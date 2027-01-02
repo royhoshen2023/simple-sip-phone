@@ -31,6 +31,54 @@ type config struct {
 	accountBurst                       int
 	accountPerMinute                   float64
 	accounts                           accountConfig
+	panel                              panelConfig
+}
+
+// panelConfig: the admin panel, on its own listener behind Cloudflare Access; off without ADMIN_LISTEN.
+type panelConfig struct {
+	listen, teamURL, audience string
+	emails                    []string
+}
+
+func loadPanelConfig() (panelConfig, error) {
+	c := panelConfig{listen: env("ADMIN_LISTEN", "")}
+	if c.listen == "" {
+		return c, nil
+	}
+	team, aud, emails := env("ACCESS_TEAM", ""), env("ACCESS_AUD", ""), env("ADMIN_EMAILS", "")
+	var missing []string
+	for _, v := range []struct{ name, value string }{{"ACCESS_TEAM", team}, {"ACCESS_AUD", aud}, {"ADMIN_EMAILS", emails}} {
+		if v.value == "" {
+			missing = append(missing, v.name)
+		}
+	}
+	if len(missing) > 0 {
+		return c, fmt.Errorf("with ADMIN_LISTEN (the admin panel), set %s too: the panel opens only through Cloudflare Access, "+
+			"for the addresses in ADMIN_EMAILS. Or leave ADMIN_LISTEN empty to turn the panel off", strings.Join(missing, ", "))
+	}
+	if env("ACCOUNTS", "on") == "off" {
+		return c, errors.New("the admin panel (ADMIN_LISTEN) needs accounts: remove ACCOUNTS=off, or leave ADMIN_LISTEN empty")
+	}
+	if _, _, err := net.SplitHostPort(c.listen); err != nil {
+		return c, fmt.Errorf("ADMIN_LISTEN %q should be an address like :8091", c.listen)
+	}
+	if c.listen == env("LISTEN", ":8080") {
+		return c, errors.New("ADMIN_LISTEN must be another port than LISTEN: the panel must never be reachable at the push address")
+	}
+	var err error
+	if c.teamURL, err = accessTeamURL(team); err != nil {
+		return c, err
+	}
+	c.audience = aud
+	for _, e := range strings.Split(emails, ",") {
+		if e = strings.TrimSpace(e); e != "" {
+			if !strings.Contains(e, "@") {
+				return c, fmt.Errorf("ADMIN_EMAILS: %q isn't an email address", e)
+			}
+			c.emails = append(c.emails, e)
+		}
+	}
+	return c, nil
 }
 
 // accountConfig is all the admin command needs, too: it runs without the push keys.
@@ -151,7 +199,10 @@ func loadConfig() (config, error) {
 		return c, err
 	}
 	c.accountBurst = int(accountBurst)
-	c.accounts, err = loadAccountConfig()
+	if c.accounts, err = loadAccountConfig(); err != nil {
+		return c, err
+	}
+	c.panel, err = loadPanelConfig()
 	return c, err
 }
 
@@ -258,17 +309,46 @@ func main() {
 		IdleTimeout:       2 * time.Minute,
 		ErrorLog:          logger,
 	}
+	var adminSrv *http.Server
+	if cfg.panel.listen != "" {
+		pn, err := newPanel(rl, newAccessVerifier(cfg.panel.teamURL, cfg.panel.audience, cfg.panel.emails), cfg.accounts.dataDir)
+		if err != nil {
+			logger.Fatal(err)
+		}
+		adminSrv = &http.Server{
+			Addr:              cfg.panel.listen,
+			Handler:           pn.routes(),
+			ReadHeaderTimeout: 5 * time.Second,
+			ReadTimeout:       10 * time.Second,
+			WriteTimeout:      60 * time.Second, // a backup download
+			IdleTimeout:       2 * time.Minute,
+			ErrorLog:          logger,
+		}
+	}
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
 	go func() {
 		<-ctx.Done()
 		shutdown, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		defer cancel()
+		if adminSrv != nil {
+			adminSrv.Shutdown(shutdown)
+		}
 		srv.Shutdown(shutdown)
 	}()
 
 	logger.Printf("SipPhone push relay on %s: topic %s, team %s, key %s; %s", cfg.listen, cfg.topic, cfg.teamID, cfg.keyID, android)
 	logger.Printf("%s; %s", accounts, keyless)
+	if adminSrv != nil {
+		n := len(cfg.panel.emails)
+		logger.Printf("admin panel on %s, through Cloudflare Access (%s) for %d address%s", cfg.panel.listen,
+			strings.TrimPrefix(cfg.panel.teamURL, "https://"), n, map[bool]string{true: "", false: "es"}[n == 1])
+		go func() {
+			if err := adminSrv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
+				logger.Fatalf("admin panel: %v", err)
+			}
+		}()
+	}
 	if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
 		logger.Fatal(err)
 	}

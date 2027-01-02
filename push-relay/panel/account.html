@@ -1,0 +1,80 @@
+{{define "content"}}{{with .Data}}
+<p class="crumb"><a href="/accounts">Accounts</a></p>
+<h1>#{{.A.ID}} {{if .A.Label}}{{.A.Label}}{{else}}<span class="muted">no PBX name</span>{{end}}</h1>
+<p>{{template "tags" .Tags}}</p>
+{{range .Notices}}<p class="msg warn">{{.}}</p>{{end}}
+
+<div class="cols">
+<section>
+  <h2>Details</h2>
+  <dl class="details">
+    <dt>Email</dt><dd>{{.A.Email}} {{if .A.Confirmed.IsZero}}<span class="tag warn">not confirmed</span>{{else}}<span class="muted">confirmed {{date .A.Confirmed}}</span>{{end}}</dd>
+    <dt>Plan</dt><dd>{{.A.Plan}}{{if ne .A.Plan .A.OwnPlan}} <span class="muted">(its {{.A.OwnPlan}} plan ended {{date .A.AccessUntil}})</span>{{end}}</dd>
+    <dt>Access until</dt><dd>{{if .A.AccessUntil.IsZero}}no end date{{else}}{{date .A.AccessUntil}}, then the {{.A.PlanAfter}} plan{{end}}</dd>
+    <dt>Phones</dt><dd>{{.PhonesText}} <span class="muted">(pushed in the last 30 days)</span></dd>
+    {{if not .A.OverSince.IsZero}}<dt>Over its plan</dt><dd>since {{date .A.OverSince}}; phones beyond it ring until {{date .GraceUntil}}</dd>{{end}}
+    <dt>Registered</dt><dd>{{date .A.Created}}</dd>
+    <dt>Last push</dt><dd>{{date .A.LastUsed}}</dd>
+    <dt>Pushes, 30 days</dt><dd>{{.Month.Total}} <span class="muted">({{.Month.Delivered}} delivered, {{.Month.Refused}} refused by the relay, {{.Month.Failed}} by Apple or Google)</span></dd>
+    {{if .A.Note}}<dt>Note</dt><dd>{{.A.Note}}</dd>{{end}}
+  </dl>
+</section>
+
+<section>
+  <h2>Change</h2>
+  <form class="row" method="post" action="/accounts/{{.A.ID}}">{{template "csrf" $.CSRF}}
+    <input type="hidden" name="action" value="plan">
+    <label>Plan <select name="value">{{range .Plans}}<option value="{{.Name}}"{{if eq .Name $.Data.A.OwnPlan}} selected{{end}}>{{.Name}} ({{if .Phones}}{{.Phones}} phones{{else}}any number{{end}})</option>{{end}}</select></label>
+    <button type="submit">Set plan</button>
+  </form>
+  <form class="row" method="post" action="/accounts/{{.A.ID}}">{{template "csrf" $.CSRF}}
+    <input type="hidden" name="action" value="until">
+    <label>Access until <input type="date" name="value" value="{{.UntilValue}}"></label>
+    <button type="submit">Set date</button>
+    {{if not .A.AccessUntil.IsZero}}<button type="submit" name="value" value="" class="quiet">No end date</button>{{end}}
+  </form>
+  <p class="hint">{{if .OnSignupPlan}}It's on the {{.A.OwnPlan}} plan, which registrations get: a date changes nothing.{{else}}Its last day on the {{.A.OwnPlan}} plan. From the next day it has the {{.A.PlanAfter}} plan; 14 days before, its admin gets an email and a notice on the module's page.{{end}}</p>
+  <form class="row" method="post" action="/accounts/{{.A.ID}}">{{template "csrf" $.CSRF}}
+    <input type="hidden" name="action" value="note">
+    <label class="grow">Note <input type="text" name="value" value="{{.A.Note}}" maxlength="500" placeholder="for you only, e.g. paid by invoice 2027-014"></label>
+    <button type="submit">Save note</button>
+  </form>
+  <div class="row">
+    {{if .A.Confirmed.IsZero}}<form method="post" action="/accounts/{{.A.ID}}">{{template "csrf" $.CSRF}}<input type="hidden" name="action" value="confirm"><button type="submit">Confirm email by hand</button></form>{{end}}
+    {{if .A.Suspended}}<form method="post" action="/accounts/{{.A.ID}}">{{template "csrf" $.CSRF}}<input type="hidden" name="action" value="resume"><button type="submit">Resume pushes</button></form>
+    {{else}}<form method="post" action="/accounts/{{.A.ID}}">{{template "csrf" $.CSRF}}<input type="hidden" name="action" value="suspend"><button type="submit" class="warn">Suspend pushes</button></form>{{end}}
+  </div>
+</section>
+</div>
+
+<section>
+  <h2>Pushes, last 30 days</h2>
+  {{template "chart" .Chart}}
+</section>
+
+<section>
+  <h2>Phones</h2>
+  {{if .Phones}}
+  <div class="table-wrap"><table class="list">
+    <thead><tr><th>Token (hash)</th><th>Phone</th><th>First push</th><th>Last push</th><th>Counted</th></tr></thead>
+    <tbody>{{range .Phones}}<tr><td data-label="Token (hash)"><code>{{.Token}}…</code></td><td data-label="Phone">{{.Kind}}</td><td data-label="First push">{{date .First}}</td><td data-label="Last push">{{date .Last}}</td><td data-label="Counted">{{.Counted}}</td></tr>{{end}}</tbody>
+  </table></div>
+  <p class="hint">In the order the plan counts them. The relay keeps only a hash of each push token.</p>
+  {{else}}<p class="muted">No phone has had a push yet.</p>{{end}}
+</section>
+
+<section class="danger">
+  <h2>Key and removal</h2>
+  <form class="row" method="post" action="/accounts/{{.A.ID}}">{{template "csrf" $.CSRF}}
+    <input type="hidden" name="action" value="newkey">
+    <button type="submit" class="warn">Make a new key</button>
+    <span class="hint">The old key stops at once: the PBX's phones aren't woken until the new key is pasted on its module page.</span>
+  </form>
+  <form class="row" method="post" action="/accounts/{{.A.ID}}">{{template "csrf" $.CSRF}}
+    <input type="hidden" name="action" value="delete">
+    <label>Type {{.A.ID}} to delete <input type="text" name="confirm" inputmode="numeric" autocomplete="off" size="6"></label>
+    <button type="submit" class="bad">Delete account</button>
+    <span class="hint">With its key, phones and push counts. Its PBX can register again.</span>
+  </form>
+</section>
+{{end}}{{end}}

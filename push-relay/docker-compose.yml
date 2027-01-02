@@ -9,6 +9,7 @@
 #
 # The relay's accounts live in the volume relay-data (one SQLite file). Back it up with
 #   docker exec sippush-relay-1 /relay admin backup > relay-backup.db
+# or from the admin panel (optional, behind Cloudflare Access: README.md, "Admin panel").
 services:
   relay:
     build: .
@@ -42,12 +43,20 @@ services:
       SMTP_USER: ${SMTP_USER:-}
       SMTP_PASSWORD: ${SMTP_PASSWORD:-}
       MAIL_FROM: ${MAIL_FROM:-}
+      # The admin panel: off while ADMIN_LISTEN is empty. Set ADMIN_LISTEN to :8091 and the three
+      # below, and route a hostname of the tunnel to http://relay:8091 behind a Cloudflare Access
+      # application (README.md, "Admin panel").
+      ADMIN_LISTEN: ${ADMIN_LISTEN:-}
+      ACCESS_TEAM: ${ACCESS_TEAM:-}
+      ACCESS_AUD: ${ACCESS_AUD:-}
+      ADMIN_EMAILS: ${ADMIN_EMAILS:-}
     volumes:
       - relay-data:/data
     read_only: true
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
     # Don't publish port 8080: the relay trusts CF-Connecting-IP, which only cloudflared may set.
+    # Don't publish 8091 (the admin panel) either: only cloudflared, behind Cloudflare Access, may reach it.
 
   cloudflared:
     image: cloudflare/cloudflared:latest

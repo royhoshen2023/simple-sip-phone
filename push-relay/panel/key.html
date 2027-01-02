@@ -1,0 +1,8 @@
+{{define "content"}}{{with .Data}}
+<h1>{{.Heading}}</h1>
+<p>Account <a href="/accounts/{{.ID}}">#{{.ID}}</a>. Its key, shown only now:</p>
+<p class="key"><code>{{.Key}}</code></p>
+<p>On the PBX, open <strong>Modules → SipPhone push → Push relay account</strong>, choose <strong>Use a key</strong>, and paste it.
+The relay keeps only a hash of the key, so it can't show it again: if it's lost, make a new one.</p>
+<p><a href="/accounts/{{.ID}}">Back to the account</a></p>
+{{end}}{{end}}

@@ -1,0 +1,40 @@
+{{define "layout"}}<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>{{.Title}} · SipPhone relay admin</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/panel.css">
+</head>
+<body>
+<header class="bar">
+  <a class="brand" href="/">SipPhone relay</a>
+  <nav>
+    <a href="/"{{if eq .Nav "overview"}} aria-current="page"{{end}}>Overview</a>
+    <a href="/accounts"{{if eq .Nav "accounts"}} aria-current="page"{{end}}>Accounts</a>
+    <a href="/new"{{if eq .Nav "new"}} aria-current="page"{{end}}>Add account</a>
+    <a href="/settings"{{if eq .Nav "settings"}} aria-current="page"{{end}}>Settings</a>
+  </nav>
+</header>
+<main>
+{{if .Done}}<p class="msg ok" role="status">{{.Done}}</p>{{end}}
+{{if .Error}}<p class="msg bad" role="alert">{{.Error}}</p>{{end}}
+{{template "content" .}}
+</main>
+<footer>Signed in as {{.Email}} through Cloudflare Access.</footer>
+</body>
+</html>
+{{end}}
+
+{{define "tags"}}{{range .}}<span class="tag {{.Kind}}">{{.Text}}</span> {{end}}{{end}}
+
+{{define "chart"}}<svg class="chart" viewBox="0 0 {{.Width}} {{.Plot}}" preserveAspectRatio="none" role="img" aria-label="{{.Label}}">
+{{range .Bars}}<g><title>{{.Title}}</title><rect class="d" x="{{.X}}" y="{{.YD}}" width="{{.W}}" height="{{.HD}}"/><rect class="r" x="{{.X}}" y="{{.YR}}" width="{{.W}}" height="{{.HR}}"/><rect class="f" x="{{.X}}" y="{{.YF}}" width="{{.W}}" height="{{.HF}}"/><rect class="hit" x="{{.X}}" y="0" width="{{.W}}" height="{{$.Plot}}"/></g>
+{{end}}<line class="axis" x1="0" y1="{{.Plot}}" x2="{{.Width}}" y2="{{.Plot}}" vector-effect="non-scaling-stroke"/>
+</svg>
+<p class="chart-dates"><span>{{.First}}</span><span>{{.Last}}</span></p>
+<p class="legend"><span class="key d"></span>delivered <span class="key r"></span>refused by the relay <span class="key f"></span>refused by Apple or Google · highest day: {{.Max}}</p>{{end}}
+
+{{define "csrf"}}<input type="hidden" name="csrf" value="{{.}}">{{end}}
